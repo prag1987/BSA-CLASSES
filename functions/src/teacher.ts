@@ -77,11 +77,14 @@ async function loadContext(uid: string, childId: string) {
   const [famSnap, childSnap, lessonsSnap] = await Promise.all([
     fam.get(),
     fam.collection('children').doc(childId).get(),
-    fam.collection('lessons').where('childId', '==', childId).orderBy('endedAt', 'desc').limit(3).get(),
+    fam.collection('lessons').where('childId', '==', childId).get(), // small list; sorted below (no composite index needed)
   ]);
   if (!childSnap.exists) throw new HttpsError('not-found', 'Child not found.');
   const c = childSnap.data() as { name?: string; cls?: number; medium?: string };
-  const lessons = lessonsSnap.docs.map((d) => d.data() as { kind: string; summary?: string; profile?: Record<string, string>; topic?: string });
+  const lessons = lessonsSnap.docs
+    .map((d) => d.data() as { kind: string; summary?: string; profile?: Record<string, string>; topic?: string; endedAt?: { toMillis(): number } })
+    .sort((a, b) => (b.endedAt?.toMillis() ?? 0) - (a.endedAt?.toMillis() ?? 0))
+    .slice(0, 3);
   return {
     lang: (famSnap.data()?.lang as string) ?? 'hi-en',
     child: { name: String(c.name ?? 'बेटा').slice(0, 30), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
@@ -146,7 +149,7 @@ ${SAFETY}`;
 
   if (action === 'end') {
     // Summarise the class for the parent's report and the next class.
-    const res = await client.messages.create({
+    const res = await ask(() => client.messages.create({
       model: MODEL_TALK,
       max_tokens: 700,
       system,
@@ -178,7 +181,7 @@ ${SAFETY}`;
       ],
       tool_choice: { type: 'tool', name: 'class_summary' },
       messages: endMessages(convo),
-    });
+    }));
     const tool = res.content.find((b) => b.type === 'tool_use');
     const s = (tool?.type === 'tool_use' ? tool.input : {}) as Record<string, unknown>;
     const doc = {
@@ -205,14 +208,14 @@ ${SAFETY}`;
   userContent.push({ type: 'text', text: action === 'start' ? '(The child has joined the class. Begin.)' : message || (image ? '(The child shows you this book page.)' : '(The child is quiet.)') });
   const messages = [...convo, { role: 'user' as const, content: userContent }].reduce<Anthropic.MessageParam[]>(mergeSameRole, []);
 
-  const res = await client.messages.create({
+  const res = await ask(() => client.messages.create({
     model: image ? MODEL_VISION : MODEL_TALK,
     max_tokens: 600,
     system,
     tools: [TEACHER_TOOL],
     tool_choice: { type: 'tool', name: 'teacher_turn' },
     messages,
-  });
+  }));
   const tool = res.content.find((b) => b.type === 'tool_use');
   const t = (tool?.type === 'tool_use' ? tool.input : {}) as Partial<TeacherTurn>;
   return {
@@ -223,6 +226,21 @@ ${SAFETY}`;
     orientation,
   };
 });
+
+// Turn Claude API errors into clear messages the app can show (e.g. no credits, bad key).
+async function ask<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (e) {
+    const err = e as { status?: number; message?: string };
+    console.error('Claude API error', err.status, err.message);
+    const msg = String(err.message ?? 'unknown').slice(0, 200);
+    if (err.status === 401) throw new HttpsError('failed-precondition', 'AI key गलत है (401)');
+    if (err.status === 400 && /credit/i.test(msg)) throw new HttpsError('failed-precondition', 'Claude API में credits नहीं हैं');
+    if (err.status === 429) throw new HttpsError('resource-exhausted', 'AI busy (429), थोड़ी देर बाद');
+    throw new HttpsError('unavailable', `AI error ${err.status ?? ''}: ${msg}`);
+  }
+}
 
 function endMessages(convo: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
   const all: Anthropic.MessageParam[] = convo.length ? [...convo] : [{ role: 'user', content: '(no conversation)' }];
@@ -252,7 +270,7 @@ export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API
   const ctx = await loadContext(uid, childId);
 
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
-  const res = await client.messages.create({
+  const res = await ask(() => client.messages.create({
     model: MODEL_VISION,
     max_tokens: 1200,
     system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang)}
@@ -289,7 +307,7 @@ ${SAFETY}`,
     ],
     tool_choice: { type: 'tool', name: 'copy_check' },
     messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'Please check this page.' }] }],
-  });
+  }));
   const tool = res.content.find((b) => b.type === 'tool_use');
   const r = (tool?.type === 'tool_use' ? tool.input : {}) as {
     subject?: string; readable?: boolean; praise?: string; neatness?: string;

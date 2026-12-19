@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, useToast } from '../components';
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, classesOn } from '../store';
-import { sayText, stopVoice } from '../voice';
+import { onSpeaking, sayText, stopVoice } from '../voice';
 import { endClass, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
-export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
+export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => void }) {
   const child = useActiveChild();
   const { actions, state } = useStore();
   const toast = useToast();
@@ -27,7 +27,10 @@ export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
   const [paused, setPaused] = useState(false);
   const [secs, setSecs] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [speaking, setSpeakingState] = useState(false);
+  useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
+  const listenTimer = useRef<number | undefined>(undefined);
   const started = useRef(false);
 
   useEffect(() => {
@@ -49,9 +52,11 @@ export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
       setHistory([...sent, { role: 'teacher', text: t.say }]);
       if (t.say) void sayText(t.say, voiceLang);
     } catch (e) {
-      const code = (e as { code?: string }).code ?? '';
-      if (action === 'start' && /not-found|internal|unavailable|failed-precondition/.test(code)) onUnavailable();
-      else toast.show(code.includes('resource-exhausted') ? 'आज की class limit पूरी हो गई' : 'Teacher तक पहुँच नहीं पाए। Internet देखो और फिर try करो।');
+      const err = e as { code?: string; message?: string };
+      const code = err.code ?? '';
+      console.warn('teach failed', code, err.message);
+      if (action === 'start' && !code.includes('resource-exhausted')) onUnavailable(`${err.message ?? code} (${code})`);
+      else toast.show(code.includes('resource-exhausted') ? 'आज की class limit पूरी हो गई' : err.message && code.includes('failed-precondition') ? err.message : 'Teacher तक पहुँच नहीं पाए। Internet देखो और फिर try करो।');
     } finally {
       setBusy(false);
     }
@@ -77,11 +82,15 @@ export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
       const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
       if (text) void step('reply', text);
     };
-    r.onend = () => setListening(false);
-    r.onerror = () => { setListening(false); toast.show('आवाज़ सुनाई नहीं दी, फिर से बोलो या type करो'); };
+    const done = () => { window.clearTimeout(listenTimer.current); setListening(false); };
+    r.onend = done;
+    r.onerror = () => { done(); toast.show('आवाज़ सुनाई नहीं दी, फिर से बोलो या type करो'); };
     rec.current = r;
     setListening(true);
     r.start();
+    // Safety net: some phones never fire "end"; stop listening after 12 seconds.
+    window.clearTimeout(listenTimer.current);
+    listenTimer.current = window.setTimeout(() => { try { r.stop(); } catch { /* already stopped */ } done(); }, 12000);
   };
 
   const end = async () => {
@@ -107,7 +116,8 @@ export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-  const status = paused ? 'Class paused' : busy ? 'AI Teacher · सोच रही हैं…' : listening ? 'AI Teacher · सुन रही हैं' : 'AI Teacher · बोल रही हैं';
+  const status = paused ? 'Class paused' : busy ? 'AI Teacher · सोच रही हैं…' : listening ? 'AI Teacher · सुन रही हैं, बोलो…' : speaking ? 'AI Teacher · बोल रही हैं' : 'आपकी बारी · mic दबाकर बोलो';
+  const animate = !paused && (busy || listening || speaking);
 
   return (
     <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
@@ -127,7 +137,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
       <div className="row" style={{ gap: 10, padding: '8px 12px', borderRadius: 999, background: '#24533F', alignSelf: 'flex-start' }}>
         <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 11px var(--display)' }}>AI</span>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{status}</span>
-        {!paused && (
+        {animate && (
           <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">
             {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}
           </span>
