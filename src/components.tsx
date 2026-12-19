@@ -180,24 +180,27 @@ export function usePinGate() {
 }
 
 export function PinModal({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
-  const { state, update } = useStore();
+  const { actions } = useStore();
   // Forgot PIN: only the parent's Google account can reset it, so sign in again, then set a new PIN.
-  const forgot = () => {
-    update((s) => ({ ...s, loggedIn: false, family: s.family ? { ...s.family, pin: '' } : s.family }));
+  const forgot = async () => {
     parentLock.unlocked = false;
+    await actions.forgotPin();
     go('login');
   };
   const [digits, setDigits] = useState('');
   const [error, setError] = useState(false);
-  const pin = state.family?.pin ?? '';
   useEffect(() => {
-    if (digits.length === 4) {
-      if (!pin || digits === pin) onOk();
+    if (digits.length !== 4) return;
+    let live = true;
+    actions.checkPin(digits).then((ok) => {
+      if (!live) return;
+      if (ok) onOk();
       else {
         setError(true);
         setTimeout(() => { setDigits(''); setError(false); }, 700);
       }
-    }
+    });
+    return () => { live = false; };
   }, [digits]);
   const press = (k: string) => setDigits((d) => (k === '⌫' ? d.slice(0, -1) : d.length < 4 ? d + k : d));
   return (
@@ -247,5 +250,25 @@ export function ChildChips({ value, onChange }: { value: string | null; onChange
         </button>
       ))}
     </div>
+  );
+}
+
+/** Badges instead of grades: kids earn badges, never A1/B2 marks. */
+export function badgeFor(avgOutOf10: number) {
+  if (avgOutOf10 >= 9) return { name: 'Super Star', color: '#FFC93C' };
+  if (avgOutOf10 >= 8) return { name: 'Star', color: '#3DD6B5' };
+  if (avgOutOf10 >= 7) return { name: 'Rising Star', color: '#7FA8FF' };
+  if (avgOutOf10 >= 6) return { name: 'Climber', color: '#FFB48A' };
+  return { name: 'Keep Going', color: '#C9A7FF' };
+}
+
+export function Medal({ color, size = 44, label }: { color: string; size?: number; label?: string }) {
+  return (
+    <svg width={size} height={size * 1.15} viewBox="0 0 40 46" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <path d="M12 2h6l3 12h-6z" fill="#3445E6" />
+      <path d="M28 2h-6l-3 12h6z" fill="#FF6B2C" />
+      <circle cx="20" cy="28" r="15" fill={color} stroke="#0E1340" strokeWidth="2.5" />
+      <path d="M20 19l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z" fill="#fff" stroke="#0E1340" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
   );
 }

@@ -165,3 +165,4 @@ p { margin: 0; }
 .logo-anim { animation: dropBounce 1.8s both; transform-origin: 50% 100%; }
 .logo-anim .logo-arrow { transform-box: fill-box; transform-origin: center; animation: arrowPop 2.1s ease-out both, arrowFloat 1.6s ease-in-out 2.1s infinite alternate; }
 .rise-in { animation: riseIn .6s ease-out both; }
+.pin-input::placeholder { letter-spacing: normal; font-family: var(--font); font-weight: 500; font-size: 16px; }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ChildChips, Doodles, Icon, Toggle, useToast } from '../components';
+import { ChildChips, Doodles, Icon, Medal, Toggle, badgeFor, useToast } from '../components';
 import { go } from '../router';
-import { useStore, dayStatus, defaultTiming, formatTime, todayISO, toISO, type DayStatus } from '../store';
+import { useStore, dayStatus, timingOf, classesOn, formatTime, todayISO, toISO, type DayStatus } from '../store';
 import { CLASS3_BOOKS, SCHOOLS } from '../data';
 
 function useParentChild() {
@@ -55,20 +55,21 @@ const LOOK: Record<DayStatus, [string, string, string]> = {
 };
 
 export function Attendance() {
-  const { state, update } = useStore();
+  const { state, actions } = useStore();
   const { child, id, setId } = useParentChild();
   const now = new Date();
   const [month, setMonth] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
   if (!child) return <NoChildren />;
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const offset = (month.getDay() + 6) % 7;
-  const cells: { d: number; s: DayStatus; iso: string }[] = [];
+  const cells: { d: number; s: DayStatus; iso: string; extra: number }[] = [];
   for (let d = 1; d <= days; d++) {
     const date = new Date(month.getFullYear(), month.getMonth(), d);
-    cells.push({ d, s: dayStatus(state, child, date), iso: toISO(date) });
+    const iso = toISO(date);
+    cells.push({ d, s: dayStatus(state, child, date), iso, extra: Math.max(0, classesOn(state, child.id, iso) - 1) });
   }
   const count = (s: DayStatus) => cells.filter((c) => c.s === s && c.iso <= todayISO()).length;
-  const timing = state.timings[child.id] ?? defaultTiming;
+  const timing = timingOf(state, child);
   const todayS = dayStatus(state, child, now);
   const todayText =
     todayS === 'taken' ? 'Class done today ✓' : todayS === 'off' ? 'Weekly off today' : todayS === 'holiday' ? 'Holiday today' : `Class at ${formatTime(timing.mins)}`;
@@ -104,7 +105,10 @@ export function Attendance() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
           {Array.from({ length: offset }).map((_, i) => <span key={`e${i}`} />)}
           {cells.map((c) => (
-            <div key={c.d} title={LOOK[c.s][2]} style={{ height: 38, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: LOOK[c.s][0], color: LOOK[c.s][1], boxShadow: c.iso === todayISO() ? 'inset 0 0 0 3px var(--orange)' : c.s === 'future' ? 'inset 0 0 0 1.5px var(--navy-line)' : 'none' }}>{c.d}</div>
+            <div key={c.d} title={c.extra ? `${LOOK[c.s][2]} + ${c.extra} extra` : LOOK[c.s][2]} style={{ position: 'relative', height: 38, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: LOOK[c.s][0], color: LOOK[c.s][1], boxShadow: c.iso === todayISO() ? 'inset 0 0 0 3px var(--orange)' : c.s === 'future' ? 'inset 0 0 0 1.5px var(--navy-line)' : 'none' }}>
+              {c.d}
+              {c.extra > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: -5, right: -4, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 9, background: 'var(--peach)', color: 'var(--ink)', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{c.extra}</span>}
+            </div>
           ))}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, paddingTop: 4, fontSize: 11, fontWeight: 600 }} className="muted">
@@ -112,11 +116,11 @@ export function Attendance() {
             <span key={k} className="row" style={{ gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: LOOK[k][0] }} />{LOOK[k][2]}</span>
           ))}
         </div>
-        <span className="note">No punch needed: attendance is marked when a class is finished. (Real app: after 20 minutes of class. Missed = no class within 30 minutes of start time.)</span>
+        <span className="note">No punch needed: present is marked when a class runs at least {state.presentMinutes || 20} minutes{state.mode === 'local' ? ' (prototype: any finished class counts)' : ''}. A second class the same day shows as +1 extra.</span>
       </div>
       <div className="card row" style={{ justifyContent: 'space-between' }}>
         <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 14, fontWeight: 700 }}>Missed-class alert</span><span className="small muted">Notify me &amp; parents the same day</span></span>
-        <Toggle on={state.missedAlert} label="Missed-class alert" onChange={(v) => update((s) => ({ ...s, missedAlert: v }))} />
+        <Toggle on={state.missedAlert} label="Missed-class alert" onChange={(v) => actions.setMissedAlert(v)} />
       </div>
       <a href="#/add-child" className="btn ghost" style={{ height: 48, fontSize: 14 }}><Icon name="plus" size={18} /> Add another child</a>
     </div>
@@ -133,14 +137,14 @@ function NoChildren() {
 }
 
 export function Timing() {
-  const { state, update } = useStore();
+  const { state, actions } = useStore();
   const { child, id, setId } = useParentChild();
   const toast = useToast();
   const [newDate, setNewDate] = useState('');
   const [newName, setNewName] = useState('');
   if (!child) return <NoChildren />;
-  const t = state.timings[child.id] ?? defaultTiming;
-  const set = (patch: Partial<typeof t>) => update((s) => ({ ...s, timings: { ...s.timings, [child.id]: { ...t, ...patch } } }));
+  const t = timingOf(state, child);
+  const set = (patch: Partial<typeof t>) => actions.setTiming(child.id, { ...t, ...patch });
   const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   return (
     <div className="screen navy">
@@ -154,7 +158,7 @@ export function Timing() {
           <button aria-label="Later by 15 minutes" onClick={() => set({ mins: Math.min(1260, t.mins + 15) })} style={{ width: 48, height: 48, borderRadius: 16, border: 0, background: 'var(--orange-soft)', fontSize: 26, fontWeight: 800, color: 'var(--ink)' }}>+</button>
         </div>
         <div className="grid3" style={{ gap: 8 }} role="group" aria-label="Class length">
-          {[30, 45, 60].map((n) => (
+          {[30, 40, 45].map((n) => (
             <button key={n} aria-pressed={n === t.len} onClick={() => set({ len: n })} style={{ height: 42, borderRadius: 14, border: 0, fontWeight: 700, fontSize: 14, background: n === t.len ? 'var(--ink)' : '#FFE2C6', color: n === t.len ? '#fff' : 'var(--ink)' }}>{n} min</button>
           ))}
         </div>
@@ -181,7 +185,7 @@ export function Timing() {
               <span style={{ fontSize: 10, fontWeight: 700 }}>{new Date(h.date).toLocaleDateString('en-IN', { month: 'short' }).toUpperCase()}</span>
             </span>
             <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{h.name}</span>
-            <button className="icon-btn" style={{ background: 'transparent', width: 36, height: 36 }} aria-label={`Remove ${h.name}`} onClick={() => update((s) => ({ ...s, holidays: s.holidays.filter((x) => x.date !== h.date) }))}><Icon name="close" size={18} color="var(--muted)" /></button>
+            <button className="icon-btn" style={{ background: 'transparent', width: 36, height: 36 }} aria-label={`Remove ${h.name}`} onClick={() => actions.removeHoliday(h.date)}><Icon name="close" size={18} color="var(--muted)" /></button>
           </div>
         ))}
         <div className="row" style={{ gap: 8 }}>
@@ -190,7 +194,7 @@ export function Timing() {
           <label className="sr-only" htmlFor="hd-name">Holiday name</label>
           <input id="hd-name" className="input" style={{ height: 44, flex: 1, fontSize: 14 }} placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <button className="icon-btn" style={{ background: 'var(--orange)', color: 'var(--ink)' }} aria-label="Add holiday" disabled={!newDate}
-            onClick={() => { update((s) => ({ ...s, holidays: [...s.holidays.filter((x) => x.date !== newDate), { date: newDate, name: newName || 'Holiday' }].sort((a, b) => a.date.localeCompare(b.date)) })); setNewDate(''); setNewName(''); }}>
+            onClick={() => { actions.addHoliday({ date: newDate, name: newName || 'Holiday' }); setNewDate(''); setNewName(''); }}>
             <Icon name="plus" stroke={2.8} />
           </button>
         </div>
@@ -243,14 +247,14 @@ export function ReportCard() {
         <div className="row small muted" style={{ justifyContent: 'space-between', fontWeight: 700, fontSize: 11 }}><span>Subject · weekly tests (sample)</span><span>Avg</span></div>
         {raw.map(([n, ws]) => {
           const avg = ws.reduce((a, b) => a + b, 0) / ws.length;
-          const grade = avg >= 9 ? 'A1' : avg >= 8 ? 'A2' : avg >= 7 ? 'B1' : avg >= 6 ? 'B2' : 'C1';
+          const badge = badgeFor(avg);
           return (
             <div key={n} className="row" style={{ gap: 10, height: 34 }}>
               <span style={{ width: 72, fontSize: 13, fontWeight: 600 }}>{n}</span>
               <span className="grow" role="img" aria-label={`${n} last 4 weeks: ${ws.join(', ')} out of 10`} style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 24 }}>
                 {ws.map((v, i) => <span key={i} style={{ width: 14, borderRadius: 3, height: v * 2.4, background: c(v) }} />)}
               </span>
-              <span className="pill" style={{ background: c(avg) }}>{grade}</span>
+              <span className="row" style={{ gap: 4, flex: 'none' }}><Medal color={badge.color} size={18} /><span style={{ fontSize: 11, fontWeight: 700, color: badge.color, width: 70 }}>{badge.name}</span></span>
               <span className="display" style={{ width: 36, textAlign: 'right', fontWeight: 800, fontSize: 13 }}>{avg.toFixed(1)}</span>
             </div>
           );
