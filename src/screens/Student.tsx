@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Doodles, Header, Icon, Logo, usePinGate, useToast } from '../components';
+import { Avatar, Doodles, Header, Icon, LogoTile, usePinGate, useToast } from '../components';
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, defaultTiming } from '../store';
 import { CLASS3_BOOKS } from '../data';
@@ -12,7 +12,7 @@ export function Who() {
     return (
       <div className="screen green" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
         <Doodles opacity={0.1} />
-        <Logo size={90} arrow="#FF6B2C" />
+        <LogoTile size={96} />
         <h1>No children yet</h1>
         <p className="muted">A parent adds each child once.</p>
         <button className="btn primary" style={{ maxWidth: 300 }} onClick={() => gate('add-child')}>Add child (parent PIN)</button>
@@ -24,7 +24,7 @@ export function Who() {
     <div className="screen green" style={{ gap: 22 }}>
       <Doodles opacity={0.1} />
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <Logo size={58} arrow="#FF6B2C" label="BSA Classes" />
+        <LogoTile size={58} />
         <button className="icon-btn" style={{ width: 'auto', padding: '0 12px', gap: 6, fontSize: 13, fontWeight: 600 }} onClick={() => gate('parent')} aria-label="Parent zone, needs PIN">
           <Icon name="lock" size={18} color="var(--peach)" /> Parent
         </button>

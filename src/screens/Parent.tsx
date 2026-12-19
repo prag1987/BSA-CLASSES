@@ -11,13 +11,37 @@ function useParentChild() {
   return { child, id: child?.id ?? null, setId };
 }
 
-function ParentHeader({ title, back = 'who', right }: { title: string; back?: string; right?: React.ReactNode }) {
+const PARENT_TABS = [
+  { to: 'parent', label: 'Attendance', icon: 'calendar' as const },
+  { to: 'report', label: 'Report', icon: 'chart' as const },
+  { to: 'timing', label: 'Study time', icon: 'clock' as const },
+  { to: 'library', label: 'Books', icon: 'upload' as const },
+];
+
+/** Parent Zone header: back to the student side, title, and a labelled tab row. */
+function ParentHeader({ title, current }: { title: string; current: string }) {
   return (
-    <div className="row" style={{ gap: 8 }}>
-      <a className="icon-btn" href={`#/${back}`} aria-label="Back"><Icon name="back" stroke={2.5} /></a>
-      <h1 className="grow" style={{ fontSize: 19 }}>{title}</h1>
-      {right}
-    </div>
+    <>
+      <div className="row" style={{ gap: 10 }}>
+        <a className="icon-btn" href="#/who" aria-label="Leave Parent Zone"><Icon name="back" stroke={2.5} /></a>
+        <div className="grow col" style={{ gap: 0 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--peach)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Parent Zone</span>
+          <h1 style={{ fontSize: 20 }}>{title}</h1>
+        </div>
+      </div>
+      <nav aria-label="Parent Zone" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, padding: 4, borderRadius: 18, background: 'var(--navy-card)' }}>
+        {PARENT_TABS.map((t) => {
+          const on = t.to === current;
+          return (
+            <a key={t.to} href={`#/${t.to}`} aria-current={on ? 'page' : undefined}
+              style={{ height: 54, borderRadius: 14, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 11, fontWeight: 700, background: on ? 'var(--blue)' : 'transparent', color: on ? '#fff' : 'var(--muted)', boxShadow: on ? '0 3px 0 var(--orange)' : 'none' }}>
+              <Icon name={t.icon} size={20} color={on ? '#fff' : 'var(--muted)'} />
+              {t.label}
+            </a>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 
@@ -48,17 +72,10 @@ export function Attendance() {
   const todayS = dayStatus(state, child, now);
   const todayText =
     todayS === 'taken' ? 'Class done today ✓' : todayS === 'off' ? 'Weekly off today' : todayS === 'holiday' ? 'Holiday today' : `Class at ${formatTime(timing.mins)}`;
-  const icons = (
-    <>
-      <a className="icon-btn" href="#/library" aria-label="Book library"><Icon name="upload" color="var(--peach)" /></a>
-      <a className="icon-btn" href="#/report" aria-label="Report card"><Icon name="chart" color="var(--ok-text)" /></a>
-      <a className="icon-btn" href="#/timing" aria-label="Study time"><Icon name="clock" color="#FF8A57" /></a>
-    </>
-  );
   return (
     <div className="screen navy">
       <Doodles opacity={0.06} />
-      <ParentHeader title="Attendance" right={icons} />
+      <ParentHeader title="Attendance" current="parent" />
       <ChildChips value={id} onChange={setId} />
       <div className="card hot row" style={{ gap: 14, padding: '14px 16px' }}>
         <span style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--orange-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name="calendar" color="var(--ink)" /></span>
@@ -127,7 +144,7 @@ export function Timing() {
   const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   return (
     <div className="screen navy">
-      <ParentHeader title="Study time" back="parent" />
+      <ParentHeader title="Study time" current="timing" />
       <ChildChips value={id} onChange={setId} />
       <div className="card hot col" style={{ gap: 12, padding: 16, boxShadow: 'none' }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: '#3A1A0A' }}>Daily class time for {child.name}</span>
@@ -203,7 +220,7 @@ export function ReportCard() {
   const c = (v: number) => (v >= 8 ? 'var(--ok-text)' : v >= 6.5 ? 'var(--peach)' : 'var(--bad-text)');
   return (
     <div className="screen navy" style={{ gap: 12 }}>
-      <ParentHeader title="Report card" back="parent" />
+      <ParentHeader title="Report card" current="report" />
       <ChildChips value={id} onChange={setId} />
       <div className="card hot row" style={{ gap: 14, padding: '14px 16px' }}>
         <div style={{ width: 86, height: 86, borderRadius: '50%', background: `conic-gradient(var(--ink) 0 ${score * 3.6}deg, #FF9B6B ${score * 3.6}deg 360deg)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
@@ -271,7 +288,7 @@ export function BookLibrary() {
   };
   return (
     <div className="screen navy" style={{ gap: 12 }}>
-      <ParentHeader title="Book library" back="parent" />
+      <ParentHeader title="Book library" current="library" />
       <span className="small muted" style={{ marginTop: -6 }}>Upload once · every child in the same school, class and session gets it</span>
       <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr 1fr', gap: 8 }}>
         {[

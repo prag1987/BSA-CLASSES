@@ -9,7 +9,7 @@ export function Welcome() {
   const next = () => {
     update((s) => ({ ...s, welcomed: true }));
     if (!state.loggedIn) go('login');
-    else if (!state.family) go('parent-setup');
+    else if (!state.family?.pin) go('parent-setup');
     else if (state.children.length === 0) go('add-child');
     else go('who');
   };
@@ -50,7 +50,7 @@ export function Login() {
     // Prototype: no real Google sign-in yet. The working app uses Firebase Auth (Google).
     update((s) => ({ ...s, loggedIn: true }));
     toast.show('Prototype: signed in as a test parent');
-    setTimeout(() => go(state.family ? (state.children.length ? 'who' : 'add-child') : 'parent-setup'), 600);
+    setTimeout(() => go(state.family?.pin ? (state.children.length ? 'who' : 'add-child') : 'parent-setup'), 600);
   };
   return (
     <div className="screen orange flush">
@@ -106,7 +106,7 @@ export function ParentSetup() {
         <a className="icon-btn" href="#/login" aria-label="Back"><Icon name="back" stroke={2.5} /></a>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--peach)' }}>Step 1 of 2</span>
       </div>
-      <h1 style={{ fontSize: 23 }}>Set up your family</h1>
+      <h1 style={{ fontSize: 23 }}>{f && !f.pin ? 'Set a new PIN' : 'Set up your family'}</h1>
       <div className="col">
         <label className="label" htmlFor="ps-family">Family name</label>
         <input id="ps-family" className="input" placeholder="e.g. Mishra family" value={name} onChange={(e) => setName(e.target.value)} />

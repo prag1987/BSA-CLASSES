@@ -21,9 +21,9 @@ export default function App() {
   }, [inParent]);
 
   // Must be logged in and have a family before using the app.
-  const needsSetup = !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family);
+  const needsSetup = !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family?.pin);
   useEffect(() => {
-    if (needsSetup) go(state.loggedIn ? 'parent-setup' : 'welcome');
+    if (needsSetup) go(state.loggedIn ? 'parent-setup' : state.family ? 'login' : 'welcome');
   }, [needsSetup]);
   if (needsSetup) return null;
 

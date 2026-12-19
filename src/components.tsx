@@ -43,6 +43,15 @@ export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Classes logo'
   );
 }
 
+/** Logo on an orange tile, for green (student zone) screens where blue on green looks weak. */
+export function LogoTile({ size = 58 }: { size?: number }) {
+  return (
+    <span style={{ width: size, height: size, borderRadius: size * 0.3, background: 'var(--orange)', boxShadow: '0 4px 0 var(--orange-deep)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+      <Logo size={size * 0.72} label="BSA Home Tutor" />
+    </span>
+  );
+}
+
 export function Wordmark({ size = 30, classesColor = 'var(--ink)' }: { size?: number; classesColor?: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: size * 0.28, lineHeight: 1 }}>
@@ -168,7 +177,13 @@ export function usePinGate() {
 }
 
 export function PinModal({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
-  const { state } = useStore();
+  const { state, update } = useStore();
+  // Forgot PIN: only the parent's Google account can reset it, so sign in again, then set a new PIN.
+  const forgot = () => {
+    update((s) => ({ ...s, loggedIn: false, family: s.family ? { ...s.family, pin: '' } : s.family }));
+    parentLock.unlocked = false;
+    go('login');
+  };
   const [digits, setDigits] = useState('');
   const [error, setError] = useState(false);
   const pin = state.family?.pin ?? '';
@@ -200,6 +215,9 @@ export function PinModal({ onClose, onOk }: { onClose: () => void; onOk: () => v
             k ? <button key={i} type="button" onClick={() => press(k)} aria-label={k === '⌫' ? 'Delete' : k}>{k}</button> : <span key={i} />
           )}
         </div>
+        <button type="button" onClick={forgot} style={{ border: 0, background: 'transparent', color: 'var(--peach)', fontSize: 14, fontWeight: 700, padding: 8 }}>
+          PIN भूल गए? Reset with Google
+        </button>
       </div>
     </div>
   );
