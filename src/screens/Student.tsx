@@ -75,11 +75,6 @@ export function StudentHome() {
     { name: 'Extra Effort', color: '#FFB48A', got: extra >= 1 },
     { name: '20 Classes', color: '#7FA8FF', got: days.size >= 20 },
   ];
-  const tasks = [
-    { tag: 'School', title: 'Maths · Fractions worksheet', sub: 'From diary · due tomorrow', done: false },
-    { tag: 'School', title: 'English · Spellings, Lesson 3', sub: 'From diary · due Wed', done: false },
-    { tag: 'Teacher', title: 'Revise table of 7', sub: 'Done yesterday', done: true },
-  ];
   return (
     <div className="screen green" style={{ gap: 18 }}>
       <Doodles opacity={0.1} />
@@ -100,21 +95,6 @@ export function StudentHome() {
         </span>
         <span style={{ width: 68, height: 68, borderRadius: '50%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', position: 'relative', animation: 'pulse 1.6s ease-out infinite' }}><Icon name="play" size={30} color="#fff" /></span>
       </a>
-      <div className="col" style={{ gap: 10 }}>
-        <div className="row" style={{ justifyContent: 'space-between' }}><h2>Today’s work</h2><span className="small muted">sample</span></div>
-        {tasks.map((t) => (
-          <div key={t.title} className="card row" style={{ padding: '12px 14px', opacity: t.done ? 0.8 : 1 }}>
-            <span className="pill" style={{ background: t.tag === 'School' ? 'var(--blue)' : 'var(--orange)', color: t.tag === 'School' ? '#fff' : 'var(--ink)' }}>{t.tag}</span>
-            <span className="grow col" style={{ gap: 2 }}>
-              <span style={{ fontSize: 14, fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none' }}>{t.title}</span>
-              <span className="small muted">{t.sub}</span>
-            </span>
-            <span role="img" aria-label={t.done ? 'Done' : 'Pending'} style={{ width: 24, height: 24, borderRadius: 8, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.done ? 'var(--ok)' : 'transparent', boxShadow: t.done ? 'none' : 'inset 0 0 0 2px var(--chalk-muted)' }}>
-              {t.done && <Icon name="check" size={14} color="#fff" stroke={3.5} />}
-            </span>
-          </div>
-        ))}
-      </div>
       <div className="card col" style={{ gap: 10, padding: '12px 14px' }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 15 }}>My badges</h2><span className="small muted">{badges.filter((b) => b.got).length} earned</span></div>
         <div style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
@@ -263,6 +243,14 @@ export function Classroom() {
         )}
         <span style={{ fontSize: 14, color: 'var(--peach)', fontWeight: 600 }}>{hindi ? 'कितने हिस्से रंगे हैं? ' : ''}How many parts are coloured?</span>
       </div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', cursor: 'pointer' }}>
+        <Icon name="camera" size={24} color="var(--orange-deep)" />
+        <span className="col grow" style={{ gap: 2 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{hindi ? 'अपनी किताब खोलो, page मुझे दिखाओ' : 'Open your book and show me the page'}</span>
+          <span style={{ fontSize: 12, color: '#3D5C4F' }}>Tap to open the camera</span>
+        </span>
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { if (e.target.files?.length) toast.show('Page received · teacher will read it (working app)'); }} />
+      </label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={chip} onClick={teach}>▶ Listen</button>
         <button style={chip} onClick={() => { window.speechSynthesis?.cancel(); setPaused(true); toast.show('Teacher stopped talking'); }}>मैम, रुको</button>
