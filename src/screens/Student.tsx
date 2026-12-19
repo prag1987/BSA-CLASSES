@@ -131,8 +131,9 @@ export function Classroom() {
   const { state } = useStore();
   const [aiOff, setAiOff] = useState(false);
   // Cloud mode: the AI teacher runs the class. If the engine isn't deployed yet, fall back to the demo lesson.
-  if (state.mode === 'cloud' && !aiOff) return <AiClass onUnavailable={() => setAiOff(true)} />;
-  return <DemoClassroom notice={aiOff ? 'AI teacher अभी चालू नहीं है (server deploy बाकी)। तब तक demo class।' : undefined} />;
+  const [reason, setReason] = useState('');
+  if (state.mode === 'cloud' && !aiOff) return <AiClass onUnavailable={(r) => { setReason(r); setAiOff(true); }} />;
+  return <DemoClassroom notice={aiOff ? `AI teacher शुरू नहीं हो पाई: ${reason}. तब तक demo class।` : undefined} />;
 }
 
 function DemoClassroom({ notice }: { notice?: string }) {
@@ -157,8 +158,6 @@ function DemoClassroom({ notice }: { notice?: string }) {
       ? say('इस square को 4 equal parts में बाँटा है। अब 3 parts colour करो।', 'hi-IN')
       : say('This square is cut into 4 equal parts. Now colour 3 parts.', 'en-IN');
   useEffect(() => () => stopVoice(), []);
-  useEffect(() => { if (notice) toast.show(notice); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notice]);
   if (!child) { go('who'); return null; }
   const count = parts.filter(Boolean).length;
   const end = async () => {
@@ -186,6 +185,7 @@ function DemoClassroom({ notice }: { notice?: string }) {
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   return (
     <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
+      {notice && <div role="status" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 14, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{notice}</div>}
       <div className="row" style={{ gap: 10 }}>
         <div className="grow col" style={{ gap: 2 }}>
           <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>Maths · Fractions</span>
@@ -200,7 +200,7 @@ function DemoClassroom({ notice }: { notice?: string }) {
       </div>
       <div className="row" style={{ gap: 10, padding: '8px 12px', borderRadius: 999, background: '#24533F', alignSelf: 'flex-start' }}>
         <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 12px var(--display)' }}>T</span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{paused ? 'Class paused' : mic ? 'Teacher · सुन रही हैं' : 'Teacher · बोल रही हैं'}</span>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{paused ? 'Class paused' : 'Demo class · ▶ Listen दबाओ'}</span>
         {!paused && (
           <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">
             {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}
