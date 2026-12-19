@@ -146,7 +146,7 @@ ${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${subject && !orientation ? `\nTo
 ${past ? `What you know from earlier classes:\n${past}` : ''}
 ${SAFETY}`;
 
-  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
   const convo: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role === 'teacher' ? 'assistant' : 'user', content: t.text }));
 
   if (action === 'end') {
@@ -285,7 +285,7 @@ async function copyCheck(req: CallableRequest) {
   await countTurn(uid);
   const ctx = await loadContext(uid, childId);
 
-  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
   const res = await ask(() => client.messages.create({
     model: MODEL_VISION,
     max_tokens: 1200,
