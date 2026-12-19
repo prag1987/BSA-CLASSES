@@ -11,12 +11,18 @@ import { TextToSpeechClient } from '@google-cloud/text-to-speech';
 initializeApp();
 const tts = new TextToSpeechClient();
 
-// The AI teacher's voice. WaveNet: 4 million characters free each month.
-// To switch to the more natural (paid after 1M chars) Chirp 3 HD voice, set VOICE_TIER = 'chirp'.
-const VOICE_TIER: 'wavenet' | 'chirp' = 'wavenet';
+// The AI teacher's voice. Pragyesh chose Gemini 2.5 Flash TTS, voice "Callirrhoe" (female),
+// told how to speak with a style prompt. No free tier: about $0.015 per minute of audio.
+// Other tiers kept for a quick switch: 'chirp' (1M characters free/month) and 'wavenet' (4M free/month).
+const VOICE_TIER: 'gemini' | 'chirp' | 'wavenet' = 'gemini';
+const GEMINI_MODEL = 'gemini-2.5-flash-tts';
+const STYLE_PROMPT =
+  'You are a friendly, calm and patient Indian home tutor teaching a young child. ' +
+  'Speak warmly and clearly at a slightly slow pace, in natural Hinglish: Hindi with English school words pronounced the Indian-English way.';
 const VOICES: Record<string, Record<string, string>> = {
-  wavenet: { 'hi-IN': 'hi-IN-Wavenet-A', 'en-IN': 'en-IN-Wavenet-A' }, // female
-  chirp: { 'hi-IN': 'hi-IN-Chirp3-HD-Callirrhoe', 'en-IN': 'en-IN-Chirp3-HD-Callirrhoe' }, // female
+  gemini: { 'hi-IN': 'Callirrhoe', 'en-IN': 'Callirrhoe' },
+  chirp: { 'hi-IN': 'hi-IN-Chirp3-HD-Callirrhoe', 'en-IN': 'en-IN-Chirp3-HD-Callirrhoe' },
+  wavenet: { 'hi-IN': 'hi-IN-Wavenet-A', 'en-IN': 'en-IN-Wavenet-A' },
 };
 const MAX_TEXT = 1200; // characters per request
 const DAILY_LIMIT = 40000; // characters per family per day (≈2–3 classes), a cost guard
@@ -32,8 +38,8 @@ export const speak = onCall({ region: 'asia-south1', maxInstances: 5, memory: '2
   const voice = VOICES[VOICE_TIER][lang];
 
   // Same line, same voice → reuse the saved audio (no new charge).
-  const key = createHash('sha256').update(`${voice}|${text}`).digest('hex');
-  const file = getStorage().bucket().file(`tts-cache/${voice}/${key}.mp3`);
+  const key = createHash('sha256').update(`${VOICE_TIER}|${voice}|${VOICE_TIER === 'gemini' ? STYLE_PROMPT : ''}|${text}`).digest('hex');
+  const file = getStorage().bucket().file(`tts-cache/${VOICE_TIER}-${voice}/${key}.mp3`);
   const [cached] = await file.exists();
   if (cached) {
     const [buf] = await file.download();
@@ -49,11 +55,19 @@ export const speak = onCall({ region: 'asia-south1', maxInstances: 5, memory: '2
     t.set(usage, { uid, day, chars: FieldValue.increment(text.length) }, { merge: true });
   });
 
-  const [res] = await tts.synthesizeSpeech({
-    input: { text },
-    voice: { languageCode: lang, name: voice },
-    audioConfig: { audioEncoding: 'MP3', ...(VOICE_TIER === 'wavenet' ? { speakingRate: 0.95 } : {}) },
-  });
+  const [res] = await tts.synthesizeSpeech(
+    VOICE_TIER === 'gemini'
+      ? {
+          input: { text, prompt: STYLE_PROMPT },
+          voice: { languageCode: lang, name: voice, modelName: GEMINI_MODEL },
+          audioConfig: { audioEncoding: 'MP3' },
+        }
+      : {
+          input: { text },
+          voice: { languageCode: lang, name: voice },
+          audioConfig: { audioEncoding: 'MP3', ...(VOICE_TIER === 'wavenet' ? { speakingRate: 0.95 } : {}) },
+        },
+  );
   const audio = Buffer.from(res.audioContent as Uint8Array);
   await file.save(audio, { contentType: 'audio/mpeg', resumable: false });
   return { audio: audio.toString('base64'), cached: false };
