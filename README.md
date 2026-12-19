@@ -84,3 +84,18 @@ npx firebase-tools@13.29.1 deploy --only functions,firestore --project bsa-class
 During deploy the CLI asks for two secrets:
 - `ANTHROPIC_API_KEY`: the Claude API key (platform.claude.com → Settings → API keys).
 - `RESEND_API_KEY`: a Resend key for missed-class emails, or type `none` to skip email for now.
+
+## Automatic server deploy (GitHub Actions)
+
+`.github/workflows/deploy-functions.yml` deploys the server on every push to `main` that changes `functions/`,
+`firestore.rules`, `firestore.indexes.json` or `firebase.json` (or by hand from the Actions tab).
+
+One-time setup:
+1. In Google Cloud Shell: `cd ~/BSA-CLASSES && git pull && bash scripts/setup-github-deploy.sh`, then copy the printed JSON.
+2. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
+   - `FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES` = the JSON from step 1
+   - `ANTHROPIC_API_KEY` = the Claude API key
+   - `RESEND_API_KEY` = Resend key (optional)
+3. Actions → "Deploy server" → Run workflow.
+
+Never put keys in the code: the repository is public.
