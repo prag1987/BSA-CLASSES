@@ -1,0 +1,9 @@
+{
+  "name": "BSA Home Tutor",
+  "short_name": "BSA Tutor",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FF6B2C",
+  "theme_color": "#FF6B2C",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
