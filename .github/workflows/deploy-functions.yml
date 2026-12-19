@@ -1,0 +1,72 @@
+name: Deploy server (Firebase functions + Firestore rules)
+
+# Every push to main that touches the server code deploys it to Firebase project bsa-classes.
+# Can also be run by hand: Actions → "Deploy server" → Run workflow.
+#
+# Repo secrets needed (Settings → Secrets and variables → Actions):
+#   FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES  JSON key of the "github-deploy" service account
+#   ANTHROPIC_API_KEY                     Claude API key (copied into Firebase Secret Manager only when it changes)
+#   RESEND_API_KEY                        optional; Resend key for missed-class emails
+# The keys are never printed: GitHub masks secret values in logs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firestore.indexes.json'
+      - 'firebase.json'
+      - '.github/workflows/deploy-functions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: bsa-classes
+      FIREBASE_CLI: npx --yes firebase-tools@13.29.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES }}
+
+      - name: Sync secrets into Firebase (only when changed)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          sync() {
+            name="$1"; value="$2"
+            [ -z "$value" ] && value="none"
+            value="$(printf '%s' "$value" | tr -d '\r\n' | sed 's/^ *//;s/ *$//')"
+            current="$($FIREBASE_CLI functions:secrets:access "$name" --project "$PROJECT" 2>/dev/null || true)"
+            if [ "$current" != "$value" ]; then
+              tmp="$(mktemp)"; printf '%s' "$value" > "$tmp"
+              $FIREBASE_CLI functions:secrets:set "$name" --data-file "$tmp" --project "$PROJECT" --force --non-interactive
+              rm -f "$tmp"
+              echo "$name updated"
+            else
+              echo "$name unchanged"
+            fi
+          }
+          sync ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+          sync RESEND_API_KEY "${RESEND_API_KEY:-}"
+
+      - name: Deploy functions and Firestore rules
+        run: $FIREBASE_CLI deploy --only functions,firestore --project "$PROJECT" --force --non-interactive
