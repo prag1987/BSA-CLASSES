@@ -57,11 +57,10 @@ Go live only after approval: `firebase deploy --only hosting`.
 ## Teacher voice (Google Cloud Text-to-Speech)
 
 `functions/` has one server function, `speak` (region asia-south1). It turns the teacher's lines into speech with
-Google Cloud Text-to-Speech using Gemini 2.5 Flash TTS (voice `Callirrhoe`, with a "friendly, calm, patient tutor"
-style prompt; no free tier, about $0.015 per minute of audio). Each line's audio is saved in Storage (`tts-cache/`)
-so repeated lines cost nothing, and each family is capped at 40,000 new characters per day.
-To switch voices, set `VOICE_TIER` in `functions/src/index.ts` to `'chirp'` (Chirp 3 HD, 1M characters free per month)
-or `'wavenet'` (4M free per month).
+Google Cloud Text-to-Speech using the Chirp 3 HD voice `hi-IN-Chirp3-HD-Callirrhoe` (1M characters free per month,
+then $30 per 1M). Each line's audio is saved in Storage (`tts-cache/`) so repeated lines cost nothing, and each family
+is capped at 40,000 new characters per day. To switch voices, set `VOICE_TIER` in `functions/src/index.ts` to
+`'gemini'` (Gemini 2.5 Flash TTS with a tutor style prompt, no free tier) or `'wavenet'` (4M free per month).
 Until the function is deployed, the app uses the phone's own voice.
 
 One-time setup (Firebase console): upgrade to the Blaze plan and set a budget alert, open Storage → Get started,

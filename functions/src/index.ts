@@ -11,10 +11,11 @@ import { TextToSpeechClient } from '@google-cloud/text-to-speech';
 initializeApp();
 const tts = new TextToSpeechClient();
 
-// The AI teacher's voice. Pragyesh chose Gemini 2.5 Flash TTS, voice "Callirrhoe" (female),
-// told how to speak with a style prompt. No free tier: about $0.015 per minute of audio.
-// Other tiers kept for a quick switch: 'chirp' (1M characters free/month) and 'wavenet' (4M free/month).
-const VOICE_TIER: 'gemini' | 'chirp' | 'wavenet' = 'gemini';
+// The AI teacher's voice. Pragyesh chose Chirp 3 HD, voice "Callirrhoe" (female):
+// 1M characters free each month, then $30 per 1M.
+// Other tiers kept for a quick switch: 'gemini' (Gemini 2.5 Flash TTS with a style prompt, no free tier)
+// and 'wavenet' (4M characters free/month).
+const VOICE_TIER = 'chirp' as 'gemini' | 'chirp' | 'wavenet';
 const GEMINI_MODEL = 'gemini-2.5-flash-tts';
 const STYLE_PROMPT =
   'You are a friendly, calm and patient Indian home tutor teaching a young child. ' +
