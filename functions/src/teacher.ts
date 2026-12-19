@@ -5,7 +5,7 @@
 // details, or face photos. Photos of book pages and copies are read and then dropped (not stored).
 import Anthropic from '@anthropic-ai/sdk';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
@@ -118,7 +118,9 @@ function readImage(raw: unknown): string | null {
   return b64;
 }
 
-export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 5 }, async (req) => {
+export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 5 }, (req) => explain(teachTurn(req)));
+
+async function teachTurn(req: CallableRequest) {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
   const action = req.data?.action === 'end' ? 'end' : req.data?.action === 'start' ? 'start' : 'reply';
@@ -225,7 +227,19 @@ ${SAFETY}`;
     selfSolved: !!t.selfSolved,
     orientation,
   };
-});
+}
+
+// Any unexpected error goes back to the app with its message (instead of a bare "INTERNAL").
+async function explain<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    const err = e as { code?: unknown; message?: string };
+    console.error('teach/checkCopy failed', e);
+    throw new HttpsError('internal', `Server error: ${String(err.message ?? e).slice(0, 220)}`);
+  }
+}
 
 // Turn Claude API errors into clear messages the app can show (e.g. no credits, bad key).
 async function ask<T>(call: () => Promise<T>): Promise<T> {
@@ -260,7 +274,9 @@ function mergeSameRole(acc: Anthropic.MessageParam[], m: Anthropic.MessageParam)
 }
 
 // Copy check: read a photo of the child's notebook and give kind, specific feedback.
-export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 3 }, async (req) => {
+export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 3 }, (req) => explain(copyCheck(req)));
+
+async function copyCheck(req: CallableRequest) {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
   const childId = typeof req.data?.childId === 'string' ? req.data.childId : '';
@@ -326,4 +342,4 @@ ${SAFETY}`,
   // Save only the result (not the photo) for the report card.
   await getFirestore().collection(`families/${uid}/copyChecks`).add({ childId, ...result, checkedAt: FieldValue.serverTimestamp() });
   return result;
-});
+}
