@@ -1,0 +1,311 @@
+// The teaching engine: the AI teacher that runs a class, reads a book page, and checks a copy.
+// Uses the Claude API. The key lives in Secret Manager (ANTHROPIC_API_KEY), never in the app.
+//
+// Privacy: only the child's nickname, class and medium are sent — never the school, the parent's
+// details, or face photos. Photos of book pages and copies are read and then dropped (not stored).
+import Anthropic from '@anthropic-ai/sdk';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
+
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+
+// Haiku for the everyday back-and-forth (cheap, fast); Sonnet when there is a photo to read.
+const MODEL_TALK = 'claude-haiku-5-5';
+const MODEL_VISION = 'claude-sonnet-5-5';
+const DAILY_TURNS = 300; // per family per day, a cost guard
+const MAX_IMAGE_B64 = 2_800_000; // ~2 MB photo
+
+type Turn = { role: 'teacher' | 'child'; text: string };
+type Board = { title: string; lines: string[] };
+type TeacherTurn = { say: string; board: Board; options: string[]; selfSolved?: boolean };
+
+const SAFETY = `Child safety rules (always):
+- You are an AI teacher, and you say so if asked. Never pretend to be a human.
+- Talk only about learning, school, and friendly small talk that helps the child settle. Gently steer anything else back to the lesson.
+- Never ask for or repeat personal details: no address, phone, school name, passwords, photos of faces, or family matters.
+- If the child seems upset, scared, hurt, or says someone is hurting them, be kind, do not probe, and tell them to talk to their mummy/papa or a trusted grown-up right away. Set "flag" in your notes.
+- No scary, violent, romantic or adult content. Keep everything age-appropriate for a primary-school child.`;
+
+function styleFor(lang: string) {
+  return lang === 'en'
+    ? 'Speak simple Indian English.'
+    : 'Speak natural Hinglish: explain in simple Hindi, keep school words in English (fraction, noun, plant). Write Hindi words in Devanagari and English words in English. When the subject itself is Hindi, teach fully in Hindi.';
+}
+
+const TEACHER_TOOL: Anthropic.Tool = {
+  name: 'teacher_turn',
+  description: 'What the teacher says and shows next.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      say: { type: 'string', description: 'What the teacher says aloud. 1–3 short sentences, under 260 characters. End with one question or instruction.' },
+      board: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Short heading on the whiteboard (under 40 characters).' },
+          lines: { type: 'array', items: { type: 'string' }, description: '0–4 short lines on the board: key words, an example, a sum.' },
+        },
+        required: ['title', 'lines'],
+      },
+      options: { type: 'array', items: { type: 'string' }, description: '0–4 short tap-answers for the child (empty when the child should speak or write freely).' },
+      selfSolved: { type: 'boolean', description: 'True only when the child just answered correctly without hints.' },
+    },
+    required: ['say', 'board', 'options'],
+  },
+};
+
+const ORIENTATION_PLAN = `This is the child's FIRST class: an orientation class (about 15 minutes). Do it in this order, one small step per turn:
+1. Warm hello. Introduce yourself as their AI teacher ("आपकी AI teacher"). Ask what they like to be called.
+2. Get to know them: favourite thing to do, favourite subject, which subject feels hard. One question at a time, react warmly.
+3. Show how class works, one feature per turn, and let them try each:
+   - the big orange mic button to talk to you;
+   - "मैम, रुको" to stop you, "फिर से हिंदी में" to hear it again in Hindi;
+   - the camera card: "किताब खोलो, page दिखाओ" — ask them to show any book page now;
+   - the Hint button when stuck, End when class is over.
+4. One tiny fun warm-up question at their class level from their favourite subject, and praise the effort.
+5. Tell them what next class will be about (their hard subject or favourite one), say bye warmly, and ask them to press End.
+Never rush; if they don't answer, rephrase more simply.`;
+
+const LESSON_PLAN = `Run a normal class. Follow this loop: explain ONE small idea with a familiar example (food, games, home) → ask one question → check the answer → praise or give an easier example → next idea.
+If the child shows a book page, teach from that page. Use the board for key words and worked examples.
+Ask the child to try first; give hints before answers. Keep the child doing something every turn.`;
+
+async function loadContext(uid: string, childId: string) {
+  const db = getFirestore();
+  const fam = db.doc(`families/${uid}`);
+  const [famSnap, childSnap, lessonsSnap] = await Promise.all([
+    fam.get(),
+    fam.collection('children').doc(childId).get(),
+    fam.collection('lessons').where('childId', '==', childId).orderBy('endedAt', 'desc').limit(3).get(),
+  ]);
+  if (!childSnap.exists) throw new HttpsError('not-found', 'Child not found.');
+  const c = childSnap.data() as { name?: string; cls?: number; medium?: string };
+  const lessons = lessonsSnap.docs.map((d) => d.data() as { kind: string; summary?: string; profile?: Record<string, string>; topic?: string });
+  return {
+    lang: (famSnap.data()?.lang as string) ?? 'hi-en',
+    child: { name: String(c.name ?? 'बेटा').slice(0, 30), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
+    lessons,
+  };
+}
+
+async function countTurn(uid: string) {
+  const db = getFirestore();
+  const day = new Date().toISOString().slice(0, 10);
+  const ref = db.doc(`usage/${uid}_${day}`);
+  await db.runTransaction(async (t) => {
+    const n = ((await t.get(ref)).data()?.turns as number | undefined) ?? 0;
+    if (n >= DAILY_TURNS) throw new HttpsError('resource-exhausted', 'Daily class limit reached.');
+    t.set(ref, { uid, day, turns: FieldValue.increment(1) }, { merge: true });
+  });
+}
+
+function cleanHistory(raw: unknown): Turn[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(-30)
+    .filter((t): t is Turn => !!t && (t.role === 'teacher' || t.role === 'child') && typeof t.text === 'string')
+    .map((t) => ({ role: t.role, text: t.text.slice(0, 600) }));
+}
+
+function readImage(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  const b64 = raw.replace(/^data:image\/\w+;base64,/, '');
+  if (b64.length > MAX_IMAGE_B64) throw new HttpsError('invalid-argument', 'Photo too large.');
+  return b64;
+}
+
+export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 5 }, async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const action = req.data?.action === 'end' ? 'end' : req.data?.action === 'start' ? 'start' : 'reply';
+  const childId = typeof req.data?.childId === 'string' ? req.data.childId : '';
+  if (!childId) throw new HttpsError('invalid-argument', 'No child.');
+  await countTurn(uid);
+
+  const ctx = await loadContext(uid, childId);
+  const orientation = ctx.lessons.length === 0 || req.data?.kind === 'orientation';
+  const subject = typeof req.data?.subject === 'string' ? req.data.subject.slice(0, 40) : '';
+  const history = cleanHistory(req.data?.history);
+  const message = typeof req.data?.message === 'string' ? req.data.message.slice(0, 600) : '';
+  const image = readImage(req.data?.image);
+  const minutes = Math.max(0, Math.min(240, Number(req.data?.minutes) || 0));
+
+  const past = ctx.lessons
+    .map((l) => `- ${l.kind === 'orientation' ? 'Orientation' : l.topic ?? 'Class'}: ${l.summary ?? ''}${l.profile ? ` Profile: ${JSON.stringify(l.profile)}` : ''}`)
+    .join('\n');
+  const system = `You are the warm, calm, patient home tutor in the "BSA Home Tutor" app.
+Student: ${ctx.child.name}, Class ${ctx.child.cls}, ${ctx.child.medium} medium. Short turns only: a small child is listening on a phone.
+${styleFor(ctx.lang)}
+${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
+${past ? `What you know from earlier classes:\n${past}` : ''}
+${SAFETY}`;
+
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  const convo: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role === 'teacher' ? 'assistant' : 'user', content: t.text }));
+
+  if (action === 'end') {
+    // Summarise the class for the parent's report and the next class.
+    const res = await client.messages.create({
+      model: MODEL_TALK,
+      max_tokens: 700,
+      system,
+      tools: [
+        {
+          name: 'class_summary',
+          description: 'Summary of this class for the parent and for the next class.',
+          input_schema: {
+            type: 'object',
+            properties: {
+              topic: { type: 'string', description: 'What was covered, a few words.' },
+              summary: { type: 'string', description: '2–3 plain sentences for the parent, in Hinglish.' },
+              stuckOn: { type: 'string', description: 'Where the child found it hard, or empty.' },
+              questionsAsked: { type: 'integer' },
+              selfSolved: { type: 'integer', description: 'Questions the child solved without hints.' },
+              profile: {
+                type: 'object',
+                description: 'Orientation only: what the teacher learned about the child.',
+                properties: {
+                  callMe: { type: 'string' }, likes: { type: 'string' }, favouriteSubject: { type: 'string' },
+                  hardSubject: { type: 'string' }, languageComfort: { type: 'string' },
+                },
+              },
+              flag: { type: 'string', description: 'Only if the child said something a parent must know about their safety or wellbeing; else empty.' },
+            },
+            required: ['topic', 'summary', 'stuckOn', 'questionsAsked', 'selfSolved'],
+          },
+        },
+      ],
+      tool_choice: { type: 'tool', name: 'class_summary' },
+      messages: endMessages(convo),
+    });
+    const tool = res.content.find((b) => b.type === 'tool_use');
+    const s = (tool?.type === 'tool_use' ? tool.input : {}) as Record<string, unknown>;
+    const doc = {
+      childId,
+      kind: orientation ? 'orientation' : 'class',
+      subject: subject || null,
+      topic: String(s.topic ?? ''),
+      summary: String(s.summary ?? ''),
+      stuckOn: String(s.stuckOn ?? ''),
+      questionsAsked: Number(s.questionsAsked ?? 0),
+      selfSolved: Number(s.selfSolved ?? 0),
+      profile: orientation && s.profile ? s.profile : null,
+      flag: String(s.flag ?? ''),
+      minutes,
+      endedAt: FieldValue.serverTimestamp(),
+    };
+    await getFirestore().collection(`families/${uid}/lessons`).add(doc);
+    return { summary: doc.summary, topic: doc.topic };
+  }
+
+  // A teacher turn.
+  const userContent: Anthropic.ContentBlockParam[] = [];
+  if (image) userContent.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
+  userContent.push({ type: 'text', text: action === 'start' ? '(The child has joined the class. Begin.)' : message || (image ? '(The child shows you this book page.)' : '(The child is quiet.)') });
+  const messages = [...convo, { role: 'user' as const, content: userContent }].reduce<Anthropic.MessageParam[]>(mergeSameRole, []);
+
+  const res = await client.messages.create({
+    model: image ? MODEL_VISION : MODEL_TALK,
+    max_tokens: 600,
+    system,
+    tools: [TEACHER_TOOL],
+    tool_choice: { type: 'tool', name: 'teacher_turn' },
+    messages,
+  });
+  const tool = res.content.find((b) => b.type === 'tool_use');
+  const t = (tool?.type === 'tool_use' ? tool.input : {}) as Partial<TeacherTurn>;
+  return {
+    say: String(t.say ?? '').slice(0, 400),
+    board: { title: String(t.board?.title ?? '').slice(0, 60), lines: (t.board?.lines ?? []).slice(0, 4).map((l) => String(l).slice(0, 80)) },
+    options: (t.options ?? []).slice(0, 4).map((o) => String(o).slice(0, 40)),
+    selfSolved: !!t.selfSolved,
+    orientation,
+  };
+});
+
+function endMessages(convo: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+  const all: Anthropic.MessageParam[] = convo.length ? [...convo] : [{ role: 'user', content: '(no conversation)' }];
+  all.push({ role: 'user', content: '(Class ended. Write the summary.)' });
+  return all.reduce<Anthropic.MessageParam[]>(mergeSameRole, []);
+}
+
+// The API wants user/assistant turns to alternate and to start with the user.
+function mergeSameRole(acc: Anthropic.MessageParam[], m: Anthropic.MessageParam) {
+  if (!acc.length && m.role === 'assistant') acc.push({ role: 'user', content: '(The child has joined the class. Begin.)' });
+  const last = acc[acc.length - 1];
+  if (last && last.role === m.role) {
+    const toBlocks = (c: Anthropic.MessageParam['content']): Anthropic.ContentBlockParam[] => (typeof c === 'string' ? [{ type: 'text', text: c }] : c);
+    last.content = [...toBlocks(last.content), ...toBlocks(m.content)];
+  } else acc.push({ ...m });
+  return acc;
+}
+
+// Copy check: read a photo of the child's notebook and give kind, specific feedback.
+export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 3 }, async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const childId = typeof req.data?.childId === 'string' ? req.data.childId : '';
+  const image = readImage(req.data?.image);
+  if (!childId || !image) throw new HttpsError('invalid-argument', 'Child and photo needed.');
+  await countTurn(uid);
+  const ctx = await loadContext(uid, childId);
+
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+  const res = await client.messages.create({
+    model: MODEL_VISION,
+    max_tokens: 1200,
+    system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang)}
+Be kind and specific. Mark each question you can read. If the photo is unclear, say so instead of guessing. Never grade with marks or letters.
+${SAFETY}`,
+    tools: [
+      {
+        name: 'copy_check',
+        description: 'Result of checking the notebook page.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            subject: { type: 'string' },
+            readable: { type: 'boolean' },
+            praise: { type: 'string', description: 'One warm, specific line of praise.' },
+            items: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  question: { type: 'string' },
+                  childAnswer: { type: 'string' },
+                  correct: { type: 'boolean' },
+                  fix: { type: 'string', description: 'If wrong: the right answer and a one-line hint why. Empty if correct.' },
+                },
+                required: ['question', 'childAnswer', 'correct', 'fix'],
+              },
+            },
+            neatness: { type: 'string', description: 'One short, kind tip on handwriting or neatness, or empty.' },
+          },
+          required: ['subject', 'readable', 'praise', 'items', 'neatness'],
+        },
+      },
+    ],
+    tool_choice: { type: 'tool', name: 'copy_check' },
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'Please check this page.' }] }],
+  });
+  const tool = res.content.find((b) => b.type === 'tool_use');
+  const r = (tool?.type === 'tool_use' ? tool.input : {}) as {
+    subject?: string; readable?: boolean; praise?: string; neatness?: string;
+    items?: { question: string; childAnswer: string; correct: boolean; fix: string }[];
+  };
+  const items = (r.items ?? []).slice(0, 30);
+  const result = {
+    subject: String(r.subject ?? ''),
+    readable: r.readable !== false,
+    praise: String(r.praise ?? ''),
+    neatness: String(r.neatness ?? ''),
+    items,
+    correct: items.filter((i) => i.correct).length,
+    total: items.length,
+  };
+  // Save only the result (not the photo) for the report card.
+  await getFirestore().collection(`families/${uid}/copyChecks`).add({ childId, ...result, checkedAt: FieldValue.serverTimestamp() });
+  return result;
+});

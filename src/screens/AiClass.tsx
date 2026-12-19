@@ -1,0 +1,204 @@
+// The live AI class (cloud mode): the teaching engine runs the lesson turn by turn.
+// The first class for a child is an orientation class (the server decides from past lessons).
+import { useEffect, useRef, useState } from 'react';
+import { Icon, useToast } from '../components';
+import { go } from '../router';
+import { useActiveChild, useStore, todayISO, classesOn } from '../store';
+import { sayText, stopVoice } from '../voice';
+import { endClass, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
+
+type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
+  ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
+
+export function AiClass({ onUnavailable }: { onUnavailable: () => void }) {
+  const child = useActiveChild();
+  const { actions, state } = useStore();
+  const toast = useToast();
+  const hindi = state.family?.lang !== 'en';
+  const voiceLang = hindi ? 'hi-IN' : 'en-IN';
+
+  const [history, setHistory] = useState<Turn[]>([]);
+  const [turn, setTurn] = useState<TeacherTurn | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [paused, setPaused] = useState(false);
+  const [secs, setSecs] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const rec = useRef<Rec | null>(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [paused]);
+  useEffect(() => () => { stopVoice(); rec.current?.abort(); }, []);
+
+  // One teacher turn: send what the child said/showed, show and speak the reply.
+  const step = async (action: 'start' | 'reply', message?: string, image?: string) => {
+    if (!child || busy) return;
+    setBusy(true);
+    stopVoice();
+    const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
+    try {
+      const t = await teacherTurn({ action, childId: child.id, history, message, image });
+      setTurn(t);
+      setHistory([...sent, { role: 'teacher', text: t.say }]);
+      if (t.say) void sayText(t.say, voiceLang);
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      if (action === 'start' && /not-found|internal|unavailable|failed-precondition/.test(code)) onUnavailable();
+      else toast.show(code.includes('resource-exhausted') ? 'आज की class limit पूरी हो गई' : 'Teacher तक पहुँच नहीं पाए। Internet देखो और फिर try करो।');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (started.current || !child) return;
+    started.current = true;
+    void step('start');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [child]);
+
+  if (!child) { go('who'); return null; }
+
+  const listen = () => {
+    if (!SpeechRec) { setTyping(true); return; }
+    if (listening) { rec.current?.stop(); return; }
+    stopVoice();
+    const r = new SpeechRec();
+    r.lang = voiceLang;
+    r.interimResults = false;
+    r.onresult = (e) => {
+      const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
+      if (text) void step('reply', text);
+    };
+    r.onend = () => setListening(false);
+    r.onerror = () => { setListening(false); toast.show('आवाज़ सुनाई नहीं दी, फिर से बोलो या type करो'); };
+    rec.current = r;
+    setListening(true);
+    r.start();
+  };
+
+  const end = async () => {
+    if (saving) return;
+    setSaving(true);
+    stopVoice();
+    rec.current?.abort();
+    const minutes = Math.floor(secs / 60);
+    const already = classesOn(state, child.id, todayISO()) > 0;
+    const counts = minutes >= state.presentMinutes;
+    try {
+      await actions.addSession(child.id, minutes);
+      // The class summary for the report and the next class; don't block on it.
+      if (history.length > 1) void endClass({ childId: child.id, history, minutes }).catch(() => undefined);
+      toast.show(!counts ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.` : already ? 'Extra class saved · well done!' : 'Class saved · attendance marked for today');
+      setTimeout(() => go('home'), 1200);
+    } catch {
+      toast.show('Could not save. Check the internet and press End again.');
+      setSaving(false);
+    }
+  };
+
+  const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
+  const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
+  const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
+  const status = paused ? 'Class paused' : busy ? 'AI Teacher · सोच रही हैं…' : listening ? 'AI Teacher · सुन रही हैं' : 'AI Teacher · बोल रही हैं';
+
+  return (
+    <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
+      <div className="row" style={{ gap: 10 }}>
+        <div className="grow col" style={{ gap: 2 }}>
+          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'पहली class · Orientation' : turn?.board.title || 'Class'}</span>
+          <span className="small muted">{child.name} · Class {child.cls}</span>
+        </div>
+        <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
+          {String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}
+        </span>
+        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { setPaused(!paused); stopVoice(); }}>
+          <Icon name={paused ? 'play' : 'pause'} size={20} color="var(--chalk)" />
+        </button>
+      </div>
+
+      <div className="row" style={{ gap: 10, padding: '8px 12px', borderRadius: 999, background: '#24533F', alignSelf: 'flex-start' }}>
+        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 11px var(--display)' }}>AI</span>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{status}</span>
+        {!paused && (
+          <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">
+            {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}
+          </span>
+        )}
+      </div>
+
+      <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
+        {!turn ? (
+          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? 'Teacher आ रही हैं…' : 'नमस्ते!'}</span>
+        ) : (
+          <>
+            <span className="serif" style={{ fontSize: 24 }}>{turn.board.title}</span>
+            {turn.board.lines.map((l, i) => <span key={i} style={{ fontSize: 18, fontWeight: 600, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
+          </>
+        )}
+      </div>
+
+      {turn?.say && (
+        <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.say}</div>
+      )}
+
+      {turn && turn.options.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {turn.options.map((o) => (
+            <button key={o} className="btn chalk" disabled={busy} style={{ width: 'auto', height: 46, padding: '0 18px', fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => step('reply', o)}>{o}</button>
+          ))}
+        </div>
+      )}
+
+      {typing && (
+        <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void step('reply', draft.trim()); setDraft(''); } }}>
+          <label className="sr-only" htmlFor="ai-answer">Your answer</label>
+          <input id="ai-answer" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="यहाँ लिखो…" autoComplete="off"
+            style={{ flex: 1, height: 48, borderRadius: 14, border: 0, padding: '0 14px', fontSize: 16, background: 'var(--chalk)', color: 'var(--green)' }} />
+          <button className="btn primary" style={{ width: 'auto', height: 48, padding: '0 18px', fontSize: 14 }} disabled={busy || !draft.trim()}>भेजो</button>
+        </form>
+      )}
+
+      <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+        <Icon name="camera" size={24} color="var(--orange-deep)" />
+        <span className="col grow" style={{ gap: 2 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{hindi ? 'अपनी किताब खोलो, page मुझे दिखाओ' : 'Open your book and show me the page'}</span>
+          <span style={{ fontSize: 12, color: '#3D5C4F' }}>Tap to open the camera · सिर्फ़ किताब दिखाना</span>
+        </span>
+        <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo नहीं खुल पाई, फिर से लो'); }
+          }} />
+      </label>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button style={chip} disabled={!turn} onClick={() => turn && sayText(turn.say, voiceLang)}>▶ फिर से सुनो</button>
+        <button style={chip} onClick={() => { stopVoice(); toast.show('Teacher रुक गईं'); }}>मैम, रुको</button>
+        <button style={chip} disabled={busy} onClick={() => step('reply', 'समझ नहीं आया, फिर से हिंदी में आसान करके समझाइए')}>फिर से हिंदी में</button>
+        <button style={chip} onClick={() => setTyping(!typing)}>⌨ Type</button>
+      </div>
+
+      <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
+        <button onClick={() => go('copy')} style={barBtn}><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Copy</button>
+        <button onClick={() => step('reply', 'मैं अटक गया हूँ, एक hint दीजिए')} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
+        <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy}
+          style={{ width: 72, height: 72, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -26 }}>
+          <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
+        </button>
+        <span style={{ width: 56 }} />
+        <button onClick={end} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>End</button>
+      </div>
+      {toast.node}
+    </div>
+  );
+}

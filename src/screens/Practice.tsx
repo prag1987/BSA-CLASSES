@@ -1,10 +1,81 @@
 import { useState } from 'react';
 import { Doodles, Header, Icon, useToast } from '../components';
-import { useActiveChild } from '../store';
+import { useActiveChild, useStore } from '../store';
+import { go } from '../router';
+import { checkCopy, photoToBase64, type CopyResult } from '../engine';
 
 const scoreColor = (r: number, hi = 0.8, mid = 0.6) => (r >= hi ? 'var(--ok-text)' : r >= mid ? 'var(--peach)' : 'var(--bad-text)');
 
 export function CopyCheck() {
+  const { state } = useStore();
+  return state.mode === 'cloud' ? <CopyCheckLive /> : <CopyCheckSample />;
+}
+
+// Real copy check: photo of the notebook → the AI reads and marks each question (no grades).
+function CopyCheckLive() {
+  const child = useActiveChild();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<CopyResult | null>(null);
+  const [open, setOpen] = useState(0);
+  if (!child) { go('who'); return null; }
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    setRes(null);
+    try {
+      const r = await checkCopy({ childId: child.id, image: await photoToBase64(f, 1600) });
+      setRes(r);
+      setOpen(r.items.findIndex((i) => !i.correct));
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? '';
+      toast.show(/not-found|internal|unavailable/.test(code) ? 'Copy check अभी चालू नहीं है (server deploy बाकी)' : code.includes('resource-exhausted') ? 'आज की limit पूरी हो गई' : 'Check नहीं हो पाया, फिर से photo लो');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="screen green" style={{ gap: 12 }}>
+      <Header back="home" title="Copy check" sub={`${child.name} · photo से homework जाँच`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
+      <label className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+        <Icon name="camera" size={20} color="var(--orange-deep)" /> {busy ? 'Teacher copy देख रही हैं…' : res ? 'दूसरा page दिखाओ' : 'Copy का photo लो'}
+        <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} />
+      </label>
+      {!res && !busy && <span className="note">Copy सीधी रखो, अच्छी रोशनी में, पूरा page frame में। सिर्फ़ copy की photo, चेहरा नहीं। Photo save नहीं होती, सिर्फ़ नतीजा report में जाता है।</span>}
+      {res && !res.readable && <div className="card chalk">Photo साफ़ नहीं दिखी। Copy सीधी रखकर फिर से photo लो।</div>}
+      {res && res.readable && (
+        <>
+          {res.praise && <div className="card chalk" style={{ fontSize: 15, lineHeight: 1.45 }}>⭐ {res.praise}</div>}
+          <div className="col" style={{ gap: 8 }}>
+            {res.items.map((q, i) => {
+              const on = i === open;
+              return (
+                <button key={i} type="button" aria-expanded={on} onClick={() => setOpen(on ? -1 : i)}
+                  style={{ border: 0, textAlign: 'left', borderRadius: 16, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--chalk)', background: on ? 'var(--green-card-on)' : 'var(--green-card)', boxShadow: on ? 'inset 0 0 0 3px #FF8A57' : 'inset 0 0 0 1px rgba(255,255,255,0.12)' }}>
+                  <span className="row" style={{ gap: 10, width: '100%' }}>
+                    <span className="display" style={{ fontWeight: 800, fontSize: 12, color: 'var(--chalk-muted)' }}>Q{i + 1}</span>
+                    <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{q.question}</span>
+                    <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.correct ? 'सही' : 'Not yet'}</span>
+                  </span>
+                  {on && (
+                    <>
+                      <span style={{ fontSize: 13 }} className="muted">Copy में लिखा: <b style={{ color: 'var(--chalk)' }}>{q.childAnswer}</b></span>
+                      {q.fix && <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--peach)' }}>{q.fix}</span>}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {res.neatness && <span className="note">✍ {res.neatness}</span>}
+        </>
+      )}
+      {toast.node}
+    </div>
+  );
+}
+
+function CopyCheckSample() {
   const [open, setOpen] = useState(1);
   const toast = useToast();
   const items = [

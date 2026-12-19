@@ -70,5 +70,17 @@ Deploy (from Google Cloud Shell or any machine with Node 20):
 
 ```
 git clone https://github.com/prag1987/BSA-CLASSES && cd BSA-CLASSES
-npx firebase-tools@13.29.1 deploy --only functions,firestore:rules --project bsa-classes
+npx firebase-tools@13.29.1 deploy --only functions,firestore --project bsa-classes
 ```
+
+## Teaching engine, copy check and missed-class alerts
+
+- `teach` (server): runs each class turn by turn with the Claude API (Haiku for talk, Sonnet when a book page photo is shown).
+  A child's first class is an orientation class. Class summaries go to `families/{uid}/lessons` for reports and the next class.
+- `checkCopy` (server): reads a notebook photo and marks each question with a hint (no grades). Photos are not stored.
+- `missedClassCheck` (server, 9 PM IST daily): phone notification + email to the parent if a child missed a class day.
+- Privacy: only the child's nickname, class and medium go to the AI. The app says the teacher is an AI.
+
+During deploy the CLI asks for two secrets:
+- `ANTHROPIC_API_KEY`: the Claude API key (platform.claude.com → Settings → API keys).
+- `RESEND_API_KEY`: a Resend key for missed-class emails, or type `none` to skip email for now.
