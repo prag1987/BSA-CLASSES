@@ -43,7 +43,7 @@ export default function App() {
             : 'Internet check करो और फिर से try करो।'}
         </span>
         <code style={{ fontSize: 12, opacity: 0.8 }}>{state.syncError}</code>
-        <button className="btn primary" onClick={() => location.reload()}>Try again</button>
+        <button className="btn blue" style={{ maxWidth: 320 }} onClick={() => location.reload()}>Try again</button>
       </div>
     );
   }
