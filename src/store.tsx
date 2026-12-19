@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { initializeApp } from 'firebase/app';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type Auth } from 'firebase/auth';
 import { addDoc, collection, doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config';
@@ -157,11 +157,11 @@ function loadLocal(): LocalData {
 
 // ---------- Cloud (Firebase) ----------
 
-type Cloud = { auth: Auth; db: Firestore };
-const cloud: Cloud | null = firebaseConfig
+type Cloud = { app: FirebaseApp; auth: Auth; db: Firestore };
+export const cloud: Cloud | null = firebaseConfig
   ? (() => {
       const app = initializeApp(firebaseConfig);
-      return { auth: getAuth(app), db: getFirestore(app) };
+      return { app, auth: getAuth(app), db: getFirestore(app) };
     })()
   : null;
 
