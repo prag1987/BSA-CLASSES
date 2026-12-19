@@ -2,8 +2,8 @@
 # One-time setup, run in Google Cloud Shell (project bsa-classes):
 #   bash scripts/setup-github-deploy.sh
 # Creates a "github-deploy" service account that GitHub Actions uses to deploy the server,
-# gives it only the roles a Firebase functions deploy needs, and prints its JSON key once.
-# Copy the printed JSON into the GitHub secret FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES, then the key file is deleted.
+# gives it only the roles a Firebase functions deploy needs, and saves its JSON key to ~/github-deploy-key.json
+# (not printed). You copy that file into the GitHub secret FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES, then delete it.
 set -euo pipefail
 PROJECT=bsa-classes
 NAME=github-deploy
@@ -29,11 +29,11 @@ for ROLE in \
 done
 
 KEY="$HOME/github-deploy-key.json"
-gcloud iam service-accounts keys create "$KEY" --iam-account="$SA"
-echo
-echo "===== Copy everything between the lines into GitHub secret FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES ====="
-cat "$KEY"
-echo
-echo "====================================================================================================="
 rm -f "$KEY"
-echo "Key file deleted from Cloud Shell. Keep it only in GitHub Secrets."
+gcloud iam service-accounts keys create "$KEY" --iam-account="$SA" >/dev/null 2>&1
+echo
+echo "Done. The deploy key is saved in Cloud Shell as ~/github-deploy-key.json (not printed here)."
+echo "Next (do this yourself):"
+echo "  1) cat ~/github-deploy-key.json      -> copy everything from { to }"
+echo "  2) Paste it into GitHub secret FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES"
+echo "  3) rm ~/github-deploy-key.json       -> delete the copy from Cloud Shell"
