@@ -46,6 +46,7 @@ export type State = {
   holidays: Holiday[];
   missedAlert: boolean;
   presentMinutes: number; // a class counts for attendance after this many minutes
+  syncError: string | null; // cloud data could not be read (e.g. Firestore rules not published)
 };
 
 export type FamilyInput = { name: string; pin: string; lang: Family['lang']; mic: boolean; cam: boolean; rec: boolean };
@@ -183,6 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     childrenLoaded: boolean;
     children: Child[];
     sessions: ClassSession[];
+    syncError?: string | null;
   }>({ ready: !cloud, uid: null, userName: null, family: null, familyLoaded: false, childrenLoaded: false, children: [], sessions: [] });
 
   useEffect(() => saveDevice(device), [device]);
@@ -206,15 +208,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCloudData({ ready: true, uid: null, userName: null, family: null, familyLoaded: true, childrenLoaded: true, children: [], sessions: [] });
         return;
       }
-      setCloudData((d) => ({ ...d, ready: true, uid: user.uid, userName: user.displayName, familyLoaded: false, childrenLoaded: false }));
+      setCloudData((d) => ({ ...d, ready: true, uid: user.uid, userName: user.displayName, familyLoaded: false, childrenLoaded: false, syncError: null }));
       const fam = doc(cloud.db, 'families', user.uid);
+      // Without this, a read error (e.g. rules not published) would leave the app on "Loading…" forever.
+      const onErr = (e: { code?: string; message?: string }) => {
+        console.error('Firestore sync error', e);
+        setCloudData((d) => ({ ...d, familyLoaded: true, childrenLoaded: true, syncError: e.code || e.message || 'unknown' }));
+      };
       unsubs.current.push(
-        onSnapshot(fam, (snap) => setCloudData((d) => ({ ...d, family: (snap.data() as CloudFamilyDoc) ?? null, familyLoaded: true }))),
+        onSnapshot(fam, (snap) => setCloudData((d) => ({ ...d, family: (snap.data() as CloudFamilyDoc) ?? null, familyLoaded: true })), onErr),
         onSnapshot(collection(fam, 'children'), (snap) =>
           setCloudData((d) => ({ ...d, childrenLoaded: true, children: snap.docs.map((x) => ({ ...(x.data() as Omit<Child, 'id'>), id: x.id })).sort((a, b) => a.addedOn.localeCompare(b.addedOn)) })),
+          onErr,
         ),
         onSnapshot(collection(fam, 'sessions'), (snap) =>
           setCloudData((d) => ({ ...d, sessions: snap.docs.map((x) => x.data() as ClassSession) })),
+          onErr,
         ),
       );
     });
@@ -228,7 +237,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!cloud) {
       return {
         mode: 'local', ready: true, welcomed: device.welcomed, userName: local.loggedIn ? 'Test parent' : null,
-        activeChildId: device.activeChildId, presentMinutes: 0, ...local,
+        activeChildId: device.activeChildId, presentMinutes: 0, syncError: null, ...local,
       };
     }
     const f = cloudData.family;
@@ -252,6 +261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       holidays: f?.holidays ?? [],
       missedAlert: f?.missedAlert ?? true,
       presentMinutes: 20,
+      syncError: cloudData.syncError ?? null,
     };
   }, [device, local, cloudData]);
 
