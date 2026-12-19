@@ -4,7 +4,15 @@ import type { FirebaseOptions } from 'firebase/app';
 // Get it from Firebase console → Project settings → General → Your apps → Web app (</>) → "SDK setup and configuration".
 // These values are public identifiers (not secrets); access is protected by Firestore security rules.
 // Leave as null to run the app in local prototype mode (data only in this browser).
-const fromFile: FirebaseOptions | null = null;
+const fromFile: FirebaseOptions | null = {
+  apiKey: 'AIzaSyBrfW5mkMSB5iHJL5_VembRZfvizkc4I1I',
+  authDomain: 'bsa-classes.firebaseapp.com',
+  projectId: 'bsa-classes',
+  storageBucket: 'bsa-classes.firebasestorage.app',
+  messagingSenderId: '505077731190',
+  appId: '1:505077731190:web:9fd1bbab5e02b5518e7457',
+  // measurementId left out on purpose: no Google Analytics on a kids' app.
+};
 
 const env = import.meta.env;
 const fromEnv: FirebaseOptions | null = env.VITE_FIREBASE_API_KEY
