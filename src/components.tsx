@@ -7,18 +7,19 @@ const S_PATH = 'M56 188C72 194 88 196 104 196C134 196 152 182 152 160C152 138 13
 const ARROW = '206,4 186,84 158,56 130,28';
 
 /** The final "Rise" monogram, tilted 3D version. */
-export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Classes logo' }: { size?: number; arrow?: string; label?: string }) {
+export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Classes logo', animated = false }: { size?: number; arrow?: string; label?: string; animated?: boolean }) {
   const id = useId().replace(/:/g, '');
   const layers = [12, 9, 6, 3, 1];
   return (
-    <div style={{ perspective: 800, display: 'inline-block' }}>
+    <div style={{ perspective: 800, display: 'inline-block' }} className={animated ? 'logo-anim' : undefined}>
       <svg
         width={size}
         height={size * 1.07}
         viewBox="-6 -8 236 252"
         role="img"
         aria-label={label}
-        style={{ transform: 'rotateY(-28deg) rotateX(14deg) rotateZ(-4deg)' }}
+        className="logo-svg"
+        style={{ transform: 'rotateY(-28deg) rotateX(14deg) rotateZ(-4deg)', overflow: 'visible' }}
       >
         <defs>
           <mask id={`cut${id}`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="280" height="290">
@@ -34,10 +35,12 @@ export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Classes logo'
           <path key={o} d={B_PATH} mask={`url(#cut${id})`} fill={o === 1 ? '#1D2899' : '#151E78'} transform={`translate(${o} ${o * 0.8})`} />
         ))}
         <path d={B_PATH} mask={`url(#cut${id})`} fill={`url(#face${id})`} />
-        {[8, 5, 2].map((o) => (
-          <polygon key={o} points={ARROW} fill={arrow === '#FFFFFF' ? '#C9B3A3' : '#A8360B'} transform={`translate(${o} ${o * 0.85})`} />
-        ))}
-        <polygon points={ARROW} fill={arrow} />
+        <g className="logo-arrow">
+          {[8, 5, 2].map((o) => (
+            <polygon key={o} points={ARROW} fill={arrow === '#FFFFFF' ? '#C9B3A3' : '#A8360B'} transform={`translate(${o} ${o * 0.85})`} />
+          ))}
+          <polygon points={ARROW} fill={arrow} />
+        </g>
       </svg>
     </div>
   );

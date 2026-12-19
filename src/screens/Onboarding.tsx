@@ -24,10 +24,10 @@ export function Welcome() {
       <span aria-hidden="true" style={{ position: 'absolute', width: 420, height: 420, borderRadius: '50%', background: 'var(--orange-soft)', top: 150, left: '50%', marginLeft: -210, zIndex: -1 }} />
       <span style={{ height: 30 }} />
       <span className="col" style={{ alignItems: 'center', gap: 24 }}>
-        <span style={{ animation: 'bob 2.4s ease-in-out infinite alternate' }}><Logo size={200} /></span>
-        <Wordmark size={44} />
-        <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '0.02em' }}>BSA Home Tutor</span>
-        <span style={{ padding: '8px 16px', borderRadius: 999, background: 'var(--orange-soft)', fontWeight: 700, fontSize: 14 }}>
+        <span style={{ animation: 'bob 2.4s ease-in-out 2.2s infinite alternate' }}><Logo size={200} animated /></span>
+        <span className="rise-in" style={{ animationDelay: '1.6s' }}><Wordmark size={44} /></span>
+        <span className="rise-in" style={{ fontSize: 17, fontWeight: 700, letterSpacing: '0.02em', animationDelay: '1.8s' }}>BSA Home Tutor</span>
+        <span className="rise-in" style={{ padding: '8px 16px', borderRadius: 999, background: 'var(--orange-soft)', fontWeight: 700, fontSize: 14, animationDelay: '2s' }}>
           श्री भगवत शरण जी को समर्पित
         </span>
       </span>

@@ -141,3 +141,27 @@ p { margin: 0; }
 @keyframes dot { from { opacity: 0.35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .modal .icon-btn { background: var(--navy-card); color: #fff; }
+
+/* Splash logo animation: the logo falls from the top, bounces like a ball, wobbles, then the arrow pops up. */
+@keyframes dropBounce {
+  0% { transform: translateY(-110vh) scale(1, 1); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  38% { transform: translateY(0) scale(1.15, 0.82); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  52% { transform: translateY(-90px) scale(0.95, 1.06); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  64% { transform: translateY(0) scale(1.1, 0.88); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  74% { transform: translateY(-32px) scale(1, 1.03); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  82% { transform: translateY(0) scale(1.05, 0.95); }
+  88% { transform: translateY(0) rotate(-6deg) scale(1, 1); }
+  93% { transform: translateY(0) rotate(5deg); }
+  97% { transform: translateY(0) rotate(-2deg); }
+  100% { transform: translateY(0) rotate(0) scale(1, 1); }
+}
+@keyframes arrowPop {
+  0%, 80% { opacity: 0; transform: translate(-40px, 40px) scale(0.3); }
+  92% { opacity: 1; transform: translate(8px, -10px) scale(1.15); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes arrowFloat { from { transform: translate(0, 0); } to { transform: translate(4px, -6px); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.logo-anim { animation: dropBounce 1.8s both; transform-origin: 50% 100%; }
+.logo-anim .logo-arrow { transform-box: fill-box; transform-origin: center; animation: arrowPop 2.1s ease-out both, arrowFloat 1.6s ease-in-out 2.1s infinite alternate; }
+.rise-in { animation: riseIn .6s ease-out both; }
