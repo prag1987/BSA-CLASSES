@@ -91,7 +91,7 @@ During deploy the CLI asks for two secrets:
 `firestore.rules`, `firestore.indexes.json` or `firebase.json` (or by hand from the Actions tab).
 
 One-time setup:
-1. In Google Cloud Shell: `cd ~/BSA-CLASSES && git pull && bash scripts/setup-github-deploy.sh`, then copy the printed JSON.
+1. In Google Cloud Shell: `cd ~/BSA-CLASSES && git pull && bash scripts/setup-github-deploy.sh`, then `cat ~/github-deploy-key.json`, copy it, and `rm ~/github-deploy-key.json`.
 2. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
    - `FIREBASE_SERVICE_ACCOUNT_BSA_CLASSES` = the JSON from step 1
    - `ANTHROPIC_API_KEY` = the Claude API key
