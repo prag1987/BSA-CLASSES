@@ -9,8 +9,8 @@ service cloud.firestore {
     }
 
     match /families/{familyId} {
-      allow read, write: if isOwner(familyId)
-        && (request.resource == null || request.resource.data.size() < 40);
+      allow read: if isOwner(familyId);
+      allow create, update: if isOwner(familyId) && request.resource.data.size() < 40;
 
       match /children/{childId} {
         allow read, delete: if isOwner(familyId);
