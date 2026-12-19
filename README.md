@@ -4,7 +4,7 @@ AI home tutor for school kids (Class 3–6 first, CBSE, English medium). This re
 
 ## Try it
 
-- Test link (after GitHub Pages is on): `https://prag1987.github.io/BSA-CLASSES/`
+- Test link: https://prag1987.github.io/BSA-CLASSES/ (Settings → Pages → Source must be **GitHub Actions**)
 - Local: `npm install && npm run dev`
 
 ## What works in the prototype
