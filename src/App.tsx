@@ -21,7 +21,7 @@ export default function App() {
   }, [inParent]);
 
   // Must be logged in and have a family before using the app.
-  const needsSetup = state.ready && !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family?.pinHash);
+  const needsSetup = state.ready && !state.syncError && !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family?.pinHash);
   useEffect(() => {
     if (needsSetup) go(state.loggedIn ? 'parent-setup' : state.family ? 'login' : 'welcome');
   }, [needsSetup]);
@@ -29,6 +29,21 @@ export default function App() {
     return (
       <div className="screen orange" style={{ justifyContent: 'center', alignItems: 'center' }}>
         <span style={{ fontWeight: 700 }}>Loading…</span>
+      </div>
+    );
+  }
+  if (state.syncError) {
+    const rules = state.syncError.includes('permission');
+    return (
+      <div className="screen orange" style={{ justifyContent: 'center', alignItems: 'center', padding: 24, textAlign: 'center', gap: 12 }}>
+        <span style={{ fontWeight: 800, fontSize: 20 }}>Data load नहीं हो पाया</span>
+        <span style={{ maxWidth: 320 }}>
+          {rules
+            ? 'Firebase ने access मना कर दिया। Firestore → Rules में app के rules publish करने हैं।'
+            : 'Internet check करो और फिर से try करो।'}
+        </span>
+        <code style={{ fontSize: 12, opacity: 0.8 }}>{state.syncError}</code>
+        <button className="btn primary" onClick={() => location.reload()}>Try again</button>
       </div>
     );
   }
