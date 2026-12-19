@@ -114,7 +114,7 @@ export function ParentSetup() {
       <div className="col">
         <label className="label" htmlFor="ps-pin">Parent Zone PIN (4 digits)</label>
         <input
-          id="ps-pin" className="input" type="password" inputMode="numeric" maxLength={4} placeholder="••••" value={pin}
+          id="ps-pin" className="input" type="password" inputMode="numeric" maxLength={4} placeholder="Enter 4 digits" value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
           style={{ letterSpacing: '0.6em', fontFamily: 'var(--display)', fontWeight: 800, fontSize: 22, boxShadow: valid ? 'inset 0 0 0 2px var(--ok)' : undefined }}
         />
