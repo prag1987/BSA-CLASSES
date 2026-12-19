@@ -25,8 +25,7 @@ export function Welcome() {
       <span style={{ height: 30 }} />
       <span className="col" style={{ alignItems: 'center', gap: 24 }}>
         <span style={{ animation: 'bob 2.4s ease-in-out 2.2s infinite alternate' }}><Logo size={200} animated /></span>
-        <span className="rise-in" style={{ animationDelay: '1.6s' }}><Wordmark size={44} /></span>
-        <span className="rise-in" style={{ fontSize: 17, fontWeight: 700, letterSpacing: '0.02em', animationDelay: '1.8s' }}>BSA Home Tutor</span>
+        <span className="rise-in" style={{ animationDelay: '1.6s' }}><Wordmark size={40} /></span>
         <span className="rise-in" style={{ padding: '8px 16px', borderRadius: 999, background: 'var(--orange-soft)', fontWeight: 700, fontSize: 14, animationDelay: '2s' }}>
           श्री भगवत शरण जी को समर्पित
         </span>
@@ -57,8 +56,10 @@ export function Login() {
       <div style={{ height: 330, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, position: 'relative', overflow: 'hidden' }}>
         <span aria-hidden="true" style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: 'var(--orange-soft)', top: -40, right: -90 }} />
         <span aria-hidden="true" style={{ position: 'absolute', width: 140, height: 140, borderRadius: '50%', background: 'var(--orange-soft)', bottom: 10, left: -50 }} />
-        <Logo size={128} />
-        <Wordmark size={30} />
+        <div className="col" style={{ alignItems: 'center', gap: 16, position: 'relative' }}>
+          <Logo size={128} />
+          <Wordmark size={30} />
+        </div>
       </div>
       <div className="navy" style={{ flex: 1, background: 'var(--navy)', color: '#fff', borderRadius: '32px 32px 0 0', padding: '32px 26px 26px', display: 'flex', flexDirection: 'column', gap: 18, position: 'relative', isolation: 'isolate', overflow: 'hidden' }}>
         <Doodles />

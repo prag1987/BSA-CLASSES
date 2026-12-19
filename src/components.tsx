@@ -7,7 +7,7 @@ const S_PATH = 'M56 188C72 194 88 196 104 196C134 196 152 182 152 160C152 138 13
 const ARROW = '206,4 186,84 158,56 130,28';
 
 /** The final "Rise" monogram, tilted 3D version. */
-export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Classes logo', animated = false }: { size?: number; arrow?: string; label?: string; animated?: boolean }) {
+export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Home Tutor logo', animated = false }: { size?: number; arrow?: string; label?: string; animated?: boolean }) {
   const id = useId().replace(/:/g, '');
   const layers = [12, 9, 6, 3, 1];
   return (
@@ -69,8 +69,8 @@ export function Wordmark({ size = 30, classesColor = 'var(--ink)' }: { size?: nu
       >
         BSA
       </span>
-      <span className="serif" style={{ fontSize: size * 1.2, color: classesColor }}>
-        classes
+      <span className="serif" style={{ fontSize: size * 1.2, color: classesColor, whiteSpace: 'nowrap' }}>
+        home tutor
       </span>
     </div>
   );
