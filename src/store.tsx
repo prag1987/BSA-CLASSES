@@ -180,9 +180,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     userName: string | null;
     family: CloudFamilyDoc | null;
     familyLoaded: boolean;
+    childrenLoaded: boolean;
     children: Child[];
     sessions: ClassSession[];
-  }>({ ready: !cloud, uid: null, userName: null, family: null, familyLoaded: false, children: [], sessions: [] });
+  }>({ ready: !cloud, uid: null, userName: null, family: null, familyLoaded: false, childrenLoaded: false, children: [], sessions: [] });
 
   useEffect(() => saveDevice(device), [device]);
   useEffect(() => {
@@ -202,15 +203,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       unsubs.current.forEach((u) => u());
       unsubs.current = [];
       if (!user) {
-        setCloudData({ ready: true, uid: null, userName: null, family: null, familyLoaded: true, children: [], sessions: [] });
+        setCloudData({ ready: true, uid: null, userName: null, family: null, familyLoaded: true, childrenLoaded: true, children: [], sessions: [] });
         return;
       }
-      setCloudData((d) => ({ ...d, ready: true, uid: user.uid, userName: user.displayName, familyLoaded: false }));
+      setCloudData((d) => ({ ...d, ready: true, uid: user.uid, userName: user.displayName, familyLoaded: false, childrenLoaded: false }));
       const fam = doc(cloud.db, 'families', user.uid);
       unsubs.current.push(
         onSnapshot(fam, (snap) => setCloudData((d) => ({ ...d, family: (snap.data() as CloudFamilyDoc) ?? null, familyLoaded: true }))),
         onSnapshot(collection(fam, 'children'), (snap) =>
-          setCloudData((d) => ({ ...d, children: snap.docs.map((x) => ({ ...(x.data() as Omit<Child, 'id'>), id: x.id })).sort((a, b) => a.addedOn.localeCompare(b.addedOn)) })),
+          setCloudData((d) => ({ ...d, childrenLoaded: true, children: snap.docs.map((x) => ({ ...(x.data() as Omit<Child, 'id'>), id: x.id })).sort((a, b) => a.addedOn.localeCompare(b.addedOn)) })),
         ),
         onSnapshot(collection(fam, 'sessions'), (snap) =>
           setCloudData((d) => ({ ...d, sessions: snap.docs.map((x) => x.data() as ClassSession) })),
@@ -239,7 +240,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     cloudData.children.forEach((c) => c.timing && (timings[c.id] = c.timing));
     return {
       mode: 'cloud',
-      ready: cloudData.ready && (cloudData.uid ? cloudData.familyLoaded : true),
+      ready: cloudData.ready && (cloudData.uid ? cloudData.familyLoaded && cloudData.childrenLoaded : true),
       welcomed: device.welcomed,
       loggedIn: !!cloudData.uid,
       userName: cloudData.userName,
