@@ -29,6 +29,24 @@ service cloud.firestore {
           && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 240;
         allow update, delete: if false; // class records are never edited
       }
+
+      // Phones that get missed-class notifications.
+      match /devices/{deviceId} {
+        allow read, delete: if isOwner(familyId);
+        allow create, update: if isOwner(familyId)
+          && request.resource.data.token is string
+          && request.resource.data.token.size() <= 500;
+      }
+
+      // Written only by the server (teaching engine): class summaries and copy checks.
+      match /lessons/{lessonId} {
+        allow read: if isOwner(familyId);
+        allow write: if false;
+      }
+      match /copyChecks/{checkId} {
+        allow read: if isOwner(familyId);
+        allow write: if false;
+      }
     }
 
     match /{document=**} {

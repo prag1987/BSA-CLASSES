@@ -1,3 +1,4 @@
+import { enablePush } from '../notify';
 import { useState } from 'react';
 import { ChildChips, Doodles, Icon, Medal, Toggle, badgeFor, useToast } from '../components';
 import { go } from '../router';
@@ -122,7 +123,31 @@ export function Attendance() {
         <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 14, fontWeight: 700 }}>Missed-class alert</span><span className="small muted">Notify me &amp; parents the same day</span></span>
         <Toggle on={state.missedAlert} label="Missed-class alert" onChange={(v) => actions.setMissedAlert(v)} />
       </div>
+      {state.mode === 'cloud' && state.missedAlert && <PushButton />}
       <a href="#/add-child" className="btn ghost" style={{ height: 48, fontSize: 14 }}><Icon name="plus" size={18} /> Add another child</a>
+    </div>
+  );
+}
+
+// Turns on missed-class notifications on this phone. Email goes to the parent's Google email automatically.
+function PushButton() {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const on = async () => {
+    setBusy(true);
+    try {
+      const r = await enablePush();
+      setMsg(r === 'on' ? 'इस phone पर notification चालू हो गए ✓' : r === 'denied' ? 'Notification की permission नहीं मिली। Browser settings में allow करो।' : r === 'unsupported' ? 'इस browser में notification नहीं चलते। iPhone पर पहले "Add to Home Screen" करो, फिर वहीं से खोलो।' : 'Prototype mode में notification नहीं चलते।');
+    } catch {
+      setMsg('Notification चालू नहीं हो पाए, थोड़ी देर बाद फिर try करो।');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <button className="btn blue" style={{ height: 48, fontSize: 14 }} disabled={busy} onClick={on}>🔔 इस phone पर notification चालू करो</button>
+      <span className="note">{msg || 'रात 9 बजे, अगर किसी बच्चे की उस दिन class नहीं हुई, तो phone पर notification और आपके Google email पर mail आएगा।'}</span>
     </div>
   );
 }

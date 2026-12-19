@@ -4,6 +4,7 @@ import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } 
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
 import { CLASS3_BOOKS } from '../data';
+import { AiClass } from './AiClass';
 
 export function Who() {
   const { state, actions } = useStore();
@@ -127,6 +128,14 @@ export function StudentHome() {
 }
 
 export function Classroom() {
+  const { state } = useStore();
+  const [aiOff, setAiOff] = useState(false);
+  // Cloud mode: the AI teacher runs the class. If the engine isn't deployed yet, fall back to the demo lesson.
+  if (state.mode === 'cloud' && !aiOff) return <AiClass onUnavailable={() => setAiOff(true)} />;
+  return <DemoClassroom notice={aiOff ? 'AI teacher अभी चालू नहीं है (server deploy बाकी)। तब तक demo class।' : undefined} />;
+}
+
+function DemoClassroom({ notice }: { notice?: string }) {
   const child = useActiveChild();
   const { actions, state } = useStore();
   const toast = useToast();
@@ -148,6 +157,8 @@ export function Classroom() {
       ? say('इस square को 4 equal parts में बाँटा है। अब 3 parts colour करो।', 'hi-IN')
       : say('This square is cut into 4 equal parts. Now colour 3 parts.', 'en-IN');
   useEffect(() => () => stopVoice(), []);
+  useEffect(() => { if (notice) toast.show(notice); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
   if (!child) { go('who'); return null; }
   const count = parts.filter(Boolean).length;
   const end = async () => {
