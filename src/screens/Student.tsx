@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Doodles, Header, Icon, LogoTile, usePinGate, useToast } from '../components';
+import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } from '../components';
 import { go } from '../router';
-import { useActiveChild, useStore, todayISO, formatTime, defaultTiming } from '../store';
+import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
 import { CLASS3_BOOKS } from '../data';
 
 export function Who() {
-  const { state, update } = useStore();
+  const { state, actions } = useStore();
   const { gate, modal } = usePinGate();
   const active = useActiveChild();
   if (state.children.length === 0) {
@@ -37,7 +37,7 @@ export function Who() {
         {state.children.map((c) => {
           const on = c.id === active?.id;
           return (
-            <button key={c.id} type="button" aria-pressed={on} onClick={() => update((s) => ({ ...s, activeChildId: c.id }))}
+            <button key={c.id} type="button" aria-pressed={on} onClick={() => actions.setActiveChild(c.id)}
               style={{ height: 140, borderRadius: 24, border: 0, color: 'var(--chalk)', background: on ? 'var(--green-card-on)' : 'var(--green-card)', boxShadow: on ? 'inset 0 0 0 3px #FF8A57' : 'inset 0 0 0 1px rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <Avatar name={c.name} color={c.color} size={56} />
               <span className="display" style={{ fontWeight: 700, fontSize: 15 }}>{c.name}</span>
@@ -64,8 +64,17 @@ export function StudentHome() {
   const child = useActiveChild();
   const { state } = useStore();
   if (!child) { go('who'); return null; }
-  const timing = state.timings[child.id] ?? defaultTiming;
-  const doneToday = state.sessions.some((s) => s.childId === child.id && s.date === todayISO());
+  const timing = timingOf(state, child);
+  const doneToday = classesOn(state, child.id, todayISO()) > 0;
+  const mine = state.sessions.filter((s) => s.childId === child.id && s.minutes >= state.presentMinutes);
+  const days = new Set(mine.map((s) => s.date));
+  const extra = mine.length - days.size;
+  const badges = [
+    { name: 'First Class', color: '#FFC93C', got: mine.length >= 1 },
+    { name: '5 Classes', color: '#3DD6B5', got: days.size >= 5 },
+    { name: 'Extra Effort', color: '#FFB48A', got: extra >= 1 },
+    { name: '20 Classes', color: '#7FA8FF', got: days.size >= 20 },
+  ];
   const tasks = [
     { tag: 'School', title: 'Maths · Fractions worksheet', sub: 'From diary · due tomorrow', done: false },
     { tag: 'School', title: 'English · Spellings, Lesson 3', sub: 'From diary · due Wed', done: false },
@@ -85,9 +94,9 @@ export function StudentHome() {
       <a href="#/classroom" style={{ background: 'var(--orange)', borderRadius: 26, padding: 20, display: 'flex', alignItems: 'center', gap: 16, textDecoration: 'none', color: 'var(--ink)', boxShadow: '0 6px 0 var(--orange-deep)', position: 'relative', overflow: 'hidden' }}>
         <span aria-hidden="true" style={{ position: 'absolute', width: 160, height: 160, borderRadius: '50%', background: 'var(--orange-soft)', right: -40, top: -50 }} />
         <span className="col grow" style={{ gap: 6, position: 'relative' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#3A1A0A' }}>Your tuition · {formatTime(timing.mins)}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#3A1A0A' }}>Your tuition · {formatTime(timing.mins)} · {timing.len} min</span>
           <span className="display" style={{ fontSize: 24, fontWeight: 900, color: '#fff', textShadow: '2px 2px 0 var(--blue-deep)', lineHeight: 1.15 }}>{doneToday ? 'Class again' : 'Start class'}</span>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{doneToday ? 'Today’s class is done ✓' : 'Maths · Fractions (demo)'}</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>{doneToday ? 'Today’s class is done ✓ · extra class welcome' : 'Maths · Fractions (demo)'}</span>
         </span>
         <span style={{ width: 68, height: 68, borderRadius: '50%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', position: 'relative', animation: 'pulse 1.6s ease-out infinite' }}><Icon name="play" size={30} color="#fff" /></span>
       </a>
@@ -105,6 +114,17 @@ export function StudentHome() {
             </span>
           </div>
         ))}
+      </div>
+      <div className="card col" style={{ gap: 10, padding: '12px 14px' }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 15 }}>My badges</h2><span className="small muted">{badges.filter((b) => b.got).length} earned</span></div>
+        <div style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
+          {badges.map((b) => (
+            <div key={b.name} className="col" style={{ alignItems: 'center', gap: 4, width: 72, flex: 'none', opacity: b.got ? 1 : 0.35 }}>
+              <Medal color={b.color} size={40} label={`${b.name}${b.got ? '' : ' (locked)'}`} />
+              <span style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>{b.name}</span>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="grid2 spacer" style={{ gap: 10 }}>
         <a href="#/tests" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Weekly test</span><span className="small" style={{ color: 'var(--peach)' }}>One subject a day</span></a>
@@ -127,8 +147,9 @@ export function StudentHome() {
 
 export function Classroom() {
   const child = useActiveChild();
-  const { update, state } = useStore();
+  const { actions, state } = useStore();
   const toast = useToast();
+  const [saving, setSaving] = useState(false);
   const [parts, setParts] = useState([true, false, false, false]);
   const [mic, setMic] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -162,10 +183,27 @@ export function Classroom() {
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
   if (!child) { go('who'); return null; }
   const count = parts.filter(Boolean).length;
-  const end = () => {
-    update((s) => ({ ...s, sessions: [...s.sessions, { childId: child.id, date: todayISO(), minutes: Math.round(secs / 60) }] }));
-    toast.show('Class saved · attendance marked for today');
-    setTimeout(() => go('home'), 900);
+  const end = async () => {
+    if (saving) return;
+    setSaving(true);
+    window.speechSynthesis?.cancel();
+    const minutes = Math.floor(secs / 60);
+    const already = classesOn(state, child.id, todayISO()) > 0;
+    const counts = minutes >= state.presentMinutes;
+    try {
+      await actions.addSession(child.id, minutes);
+      toast.show(
+        !counts
+          ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.`
+          : already
+            ? 'Extra class saved · well done!'
+            : 'Class saved · attendance marked for today',
+      );
+      setTimeout(() => go('home'), 1100);
+    } catch {
+      toast.show('Could not save. Check the internet and press End again.');
+      setSaving(false);
+    }
   };
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   return (

@@ -21,10 +21,17 @@ export default function App() {
   }, [inParent]);
 
   // Must be logged in and have a family before using the app.
-  const needsSetup = !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family?.pin);
+  const needsSetup = state.ready && !['welcome', 'login', 'parent-setup'].includes(route) && (!state.loggedIn || !state.family?.pinHash);
   useEffect(() => {
     if (needsSetup) go(state.loggedIn ? 'parent-setup' : state.family ? 'login' : 'welcome');
   }, [needsSetup]);
+  if (!state.ready) {
+    return (
+      <div className="screen orange" style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <span style={{ fontWeight: 700 }}>Loading…</span>
+      </div>
+    );
+  }
   if (needsSetup) return null;
 
   // First child during onboarding doesn't need the PIN again.

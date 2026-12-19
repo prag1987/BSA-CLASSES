@@ -23,3 +23,33 @@ AI home tutor for school kids (Class 3–6 first, CBSE, English medium). This re
 - AI teacher on the server only (Cloud Functions + Claude API key, never in the browser). Phone/browser free voice for speaking and listening.
 - Budget target: up to ₹1,000 per child per month.
 - Before real children’s data goes to an AI provider, check the provider’s age, consent and data-retention terms. Until then, test with sample data.
+
+## Working app (Firebase) — status
+
+The same code runs in two modes:
+
+- **Prototype mode** (no Firebase config): data in this browser only. This is what GitHub Pages shows.
+- **Cloud mode** (Firebase config present): real Google sign-in, data saved per family in Firestore, PIN stored only as a hash, attendance needs a class of at least 20 minutes, a second class the same day shows as “+1 extra”.
+
+Files: `src/firebase-config.ts`, `src/store.tsx`, `firestore.rules`, `firebase.json`, `.firebaserc`, `.github/workflows/firebase-preview.yml`.
+
+### One-time setup in Firebase console (project `bsa-classes`)
+
+1. **Build → Authentication → Get started → Sign-in method → Google → Enable** (choose a support email).
+2. **Build → Firestore Database → Create database** → location `asia-south1` (Mumbai) → start in **production mode**.
+3. **Project settings → General → Your apps → Web (</>)** → register app “BSA Home Tutor” → copy the `firebaseConfig` values.
+4. **Authentication → Settings → Authorized domains** → add the test link domain after the first preview deploy (`bsa-classes--test-….web.app` is added automatically for Firebase Hosting).
+
+### Deploy a test link (not live)
+
+From a computer with Firebase CLI signed in:
+
+```
+npm ci
+VITE_FIREBASE_API_KEY=… VITE_FIREBASE_AUTH_DOMAIN=bsa-classes.firebaseapp.com VITE_FIREBASE_PROJECT_ID=bsa-classes \
+VITE_FIREBASE_STORAGE_BUCKET=… VITE_FIREBASE_MESSAGING_SENDER_ID=… VITE_FIREBASE_APP_ID=… npm run build
+firebase deploy --only firestore:rules
+firebase hosting:channel:deploy test --expires 30d
+```
+
+Go live only after approval: `firebase deploy --only hosting`.
