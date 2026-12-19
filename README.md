@@ -53,3 +53,21 @@ firebase hosting:channel:deploy test --expires 30d
 ```
 
 Go live only after approval: `firebase deploy --only hosting`.
+
+## Teacher voice (Google Cloud Text-to-Speech)
+
+`functions/` has one server function, `speak` (region asia-south1). It turns the teacher's lines into speech with
+Google's WaveNet Hindi voice (`hi-IN-Wavenet-A`, 4M characters free per month), saves each line's audio in Storage
+(`tts-cache/`) so repeated lines cost nothing, and caps each family at 40,000 new characters per day.
+To use the Chirp 3 HD voice instead, set `VOICE_TIER = 'chirp'` in `functions/src/index.ts`.
+Until the function is deployed, the app uses the phone's own voice.
+
+One-time setup (Firebase console): upgrade to the Blaze plan and set a budget alert, open Storage → Get started,
+and enable the Cloud Text-to-Speech API for project bsa-classes.
+
+Deploy (from Google Cloud Shell or any machine with Node 20):
+
+```
+git clone https://github.com/prag1987/BSA-CLASSES && cd BSA-CLASSES
+npx firebase-tools@13.29.1 deploy --only functions,firestore:rules --project bsa-classes
+```

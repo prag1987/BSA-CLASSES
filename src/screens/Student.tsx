@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sayText, stopVoice } from '../voice';
 import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } from '../components';
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
@@ -140,33 +141,19 @@ export function Classroom() {
     return () => clearInterval(t);
   }, [paused]);
   const hindi = state.family?.lang !== 'en';
-  // Free voice: the phone/browser's own text-to-speech (no AI credits).
-  const say = (text: string, lang: string) => {
-    try {
-      const synth = window.speechSynthesis;
-      if (!synth) return;
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang;
-      u.rate = 0.95;
-      const v = synth.getVoices().find((x) => x.lang.toLowerCase().startsWith(lang.slice(0, 2)));
-      if (v) u.voice = v;
-      synth.speak(u);
-    } catch {
-      /* no voice on this device */
-    }
-  };
+  // Teacher voice: Google voice in cloud mode, phone's free voice as fallback (see voice.ts).
+  const say = (text: string, lang: 'hi-IN' | 'en-IN') => void sayText(text, lang);
   const teach = () =>
     hindi
       ? say('इस square को 4 equal parts में बाँटा है। अब 3 parts colour करो।', 'hi-IN')
       : say('This square is cut into 4 equal parts. Now colour 3 parts.', 'en-IN');
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopVoice(), []);
   if (!child) { go('who'); return null; }
   const count = parts.filter(Boolean).length;
   const end = async () => {
     if (saving) return;
     setSaving(true);
-    window.speechSynthesis?.cancel();
+    stopVoice();
     const minutes = Math.floor(secs / 60);
     const already = classesOn(state, child.id, todayISO()) > 0;
     const counts = minutes >= state.presentMinutes;
@@ -253,7 +240,7 @@ export function Classroom() {
       </label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={chip} onClick={teach}>▶ Listen</button>
-        <button style={chip} onClick={() => { window.speechSynthesis?.cancel(); setPaused(true); toast.show('Teacher stopped talking'); }}>मैम, रुको</button>
+        <button style={chip} onClick={() => { stopVoice(); setPaused(true); toast.show('Teacher stopped talking'); }}>मैम, रुको</button>
         <button style={chip} onClick={() => say('देखो, square के चार बराबर टुकड़े हैं। इनमें से तीन टुकड़ों में रंग भरो। फिर बताओ, कितने टुकड़े रंगे?', 'hi-IN')}>फिर से हिंदी में</button>
         <button style={chip} onClick={() => setParts([false, false, false, false])}>Try again</button>
       </div>
