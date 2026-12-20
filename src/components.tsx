@@ -273,3 +273,14 @@ export function Medal({ color, size = 44, label }: { color: string; size?: numbe
     </svg>
   );
 }
+
+/** One look for "couldn't load" everywhere: a plain Hinglish message and a Retry button. */
+export function LoadError({ what, onRetry }: { what: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="card col" style={{ gap: 8, padding: 14, boxShadow: 'inset 0 0 0 2px #E5484D' }}>
+      <span style={{ fontSize: 14, fontWeight: 800 }}>{what} nahi khul paye</span>
+      <span className="small muted">Internet check karo, phir Retry dabao.</span>
+      <button className="btn ghost" style={{ height: 42, fontSize: 14 }} onClick={onRetry ?? (() => location.reload())}>↻ Retry</button>
+    </div>
+  );
+}

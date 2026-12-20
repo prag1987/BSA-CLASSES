@@ -8,16 +8,35 @@ import {persistPages,type PageFile,type PageRange} from './bookPages';
 //   Storage    families/{uid}/books/{bookId}/{chId}/{n}-{time}.jpg|pdf
 // Scans stay inside the family account (copyright): nothing is shared with other families.
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { cloud } from './store';
 
 export type ContentsEntry = { no: number; title: string; page?: number };
 export type BookDoc = { id: string; title: string; subject: string; cls: number; contents?: ContentsEntry[] };
 export type ChapterFile = PageFile;
-export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[]; briefStatus?: 'reading' | 'ready' | 'error'; briefError?: string; briefKey?: string };
+export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[]; briefStatus?: 'reading' | 'ready' | 'error'; briefError?: string; briefKey?: string;
+  briefDone?: number; briefTotal?: number; briefStartedAt?: { toMillis(): number } };
 /** Has the teacher already read this chapter's pages (done in the background after upload)? */
-export const chapterReady = (c: ChapterDoc) => c.briefStatus === 'ready' || (!!c.briefKey && c.briefKey === JSON.stringify(c.files.map((f) => [f.path, f.start, f.end])));
+export const chapterReady = (c: ChapterDoc) => (!!c.briefKey && c.briefKey === JSON.stringify(c.files.map((f) => [f.path, f.start, f.end]))) || (c.briefStatus === 'ready' && !c.briefKey);
+/** Where the teacher is with reading a chapter: percent and a rough minutes-left. */
+export function briefInfo(c: ChapterDoc, now = Date.now()): { state: 'ready' | 'reading' | 'error' | 'waiting'; pct: number; minsLeft: number } {
+  if (chapterReady(c)) return { state: 'ready', pct: 100, minsLeft: 0 };
+  if (c.briefStatus === 'error') return { state: 'error', pct: 0, minsLeft: 0 };
+  const total = c.briefTotal || c.files.length || 1;
+  const done = Math.min(c.briefDone ?? 0, total);
+  const started = c.briefStartedAt?.toMillis();
+  const elapsed = started ? Math.max(0, now - started) / 1000 : 0;
+  if (c.briefStatus === 'reading' && started && elapsed > 12 * 60) return { state: 'error', pct: 0, minsLeft: 0 }; // stuck
+  const perFile = done > 0 ? elapsed / done : 12;
+  const left = Math.max(10, (total - done) * perFile - (done > 0 ? 0 : elapsed));
+  const pct = Math.max(5, Math.min(95, Math.round(done > 0 ? (done / total) * 100 : Math.min(30, (elapsed / (total * 12)) * 100))));
+  return { state: c.briefStatus === 'reading' ? 'reading' : 'waiting', pct, minsLeft: Math.max(1, Math.ceil(left / 60)) };
+}
+/** Ask the teacher to read a chapter again (after an error). */
+export async function retryBrief(bookId: string, chapterId: string) {
+  await updateDoc(doc(booksCol(), bookId, 'chapters', chapterId), { briefStatus: deleteField(), briefError: deleteField(), briefRequestedAt: serverTimestamp() });
+}
 
 const uid = () => cloud?.auth.currentUser?.uid ?? '';
 const storage = () => getStorage(cloud!.app);
@@ -53,6 +72,14 @@ export function useChapters(bookId: string | null) {
 
 export async function addBooks(list: { title: string; subject: string }[], cls: number) {
   for (const b of list) await addDoc(booksCol(), { title: b.title.slice(0, 80), subject: b.subject.slice(0, 30), cls, createdAt: serverTimestamp() });
+}
+
+export async function updateBook(bookId: string, patch: { title: string; subject: string }) {
+  await updateDoc(doc(booksCol(), bookId), { title: patch.title.trim().slice(0, 80), subject: patch.subject.trim().slice(0, 30) || 'Other' });
+}
+/** Deletes an empty book (no chapters). The app asks to move or delete chapters first. */
+export async function deleteBook(bookId: string) {
+  await deleteDoc(doc(booksCol(), bookId));
 }
 
 /** Shrink a photo to a JPEG (max 1600px) so a chapter of 10 pages uploads fast. */

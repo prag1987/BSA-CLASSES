@@ -285,10 +285,30 @@ export function ReportCard() {
     if (s === 'missed') missed++;
   }
   const attendance = taken + missed ? Math.round((taken / (taken + missed)) * 100) : 100;
+  const mine = state.sessions.filter((x) => x.childId === child.id && x.minutes >= state.presentMinutes);
+  const days = new Set(mine.map((x) => x.date)).size;
+  const badges = [
+    { name: 'First Class', color: '#FFC93C', got: mine.length >= 1 },
+    { name: '5 Classes', color: '#3DD6B5', got: days >= 5 },
+    { name: 'Extra Effort', color: '#FFB48A', got: mine.length - days >= 1 },
+    { name: '20 Classes', color: '#7FA8FF', got: days >= 20 },
+  ];
   return <div className="screen navy" style={{gap:12,overflowY:'auto'}}>
     <ParentHeader title="Report card" current="report" />
     <ChildChips value={id} onChange={setId} />
-    <span>Attendance this month · {taken+missed ? attendance+'% ('+taken+' of '+(taken+missed)+' days)' : 'No scheduled days yet'}</span>
+    <div className="card col" style={{ gap: 10, padding: 16 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="col" style={{ gap: 2 }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }} className="muted">Attendance · this month</span>
+          <span className="display" style={{ fontSize: 26, fontWeight: 900 }}>{taken + missed ? `${attendance}%` : '–'}</span>
+          <span className="small muted">{taken + missed ? `${taken} of ${taken + missed} days` : 'अभी कोई class day नहीं'}</span>
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          {badges.map((b) => <span key={b.name} style={{ opacity: b.got ? 1 : 0.3 }}><Medal color={b.color} size={30} label={`${b.name}${b.got ? '' : ' (locked)'}`} /></span>)}
+        </span>
+      </div>
+      <span className="small muted">Badges: {badges.filter((b) => b.got).map((b) => b.name).join(', ') || 'अभी कोई नहीं'}</span>
+    </div>
     {state.mode==='cloud'?<AcademicReport id={child.id} key={child.id}/>:<p>Sign in to see learning records.</p>}
   </div>;
 }

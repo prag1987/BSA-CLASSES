@@ -7,7 +7,8 @@ import { Doodles, Header } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild } from '../store';
 import { nextClass } from '../engine';
-import { useBooks, useChapters, type BookDoc } from '../library';
+import { useBooks, useChapters, chapterReady, type BookDoc, type ChapterDoc } from '../library';
+import { BriefProgress } from './BriefProgress';
 import { useLearning } from '../learning';
 import { BookList } from './BookList';
 
@@ -40,8 +41,8 @@ export function ChapterPicker({ childId, cls, multi, onPick }: { childId: string
   if (!books?.length) return <span className="note">Abhi koi book nahi hai. Mummy/Papa se Parent Zone → Books mein book aur Index add karwao.</span>;
   if (!book) return <BookList childId={childId} books={books} tileStyle={tile} onOpen={(b) => setBookId(b.id)} />;
   const rows = [
-    ...(chapters ?? []).map((c) => ({ no: c.no, title: c.title, chapterId: c.id as string | undefined, pages: c.files.length })),
-    ...(book.contents ?? []).filter((e) => !(chapters ?? []).some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, chapterId: undefined, pages: 0 })),
+    ...(chapters ?? []).map((c) => ({ no: c.no, title: c.title, chapterId: c.id as string | undefined, pages: c.files.length, ch: c as ChapterDoc | undefined })),
+    ...(book.contents ?? []).filter((e) => !(chapters ?? []).some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, chapterId: undefined, pages: 0, ch: undefined as ChapterDoc | undefined })),
   ].sort((a, b) => a.no - b.no);
   const toPick = (r: (typeof rows)[number]): Pick => ({ book, no: r.no, title: r.title, chapterId: r.chapterId });
   return (
@@ -51,13 +52,13 @@ export function ChapterPicker({ childId, cls, multi, onPick }: { childId: string
         <span className="note">Is book ka Index ya chapter abhi upload nahi hua.</span>
       ) : rows.map((r) => {
         const on = chosen.includes(r.no);
-        const usable = !multi || !!r.chapterId;
+        const usable = (!multi || !!r.chapterId) && (!r.ch || chapterReady(r.ch));
         return (
           <button key={r.no} disabled={!usable} aria-pressed={multi ? on : undefined} style={{ ...tile, opacity: usable ? 1 : 0.5, boxShadow: on ? 'inset 0 0 0 3px #FF8A57' : 'none' }}
             onClick={() => (multi ? setChosen((c) => (on ? c.filter((x) => x !== r.no) : c.length < 4 ? [...c, r.no] : c)) : onPick([toPick(r)]))}>
             <span className="display" style={{ width: 46, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {r.no}</span>
             <span className="grow">{r.title}</span>
-            <span className="small muted">{r.pages ? `${r.pages} pages` : 'Index only'}</span>
+            {r.ch ? <BriefProgress ch={r.ch} /> : <span className="small muted">Index only</span>}
           </button>
         );
       })}

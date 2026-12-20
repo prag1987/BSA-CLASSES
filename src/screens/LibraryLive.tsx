@@ -1,11 +1,12 @@
 // Book library (cloud mode): pick a child → their class's books → upload any chapter (photos page by page, or a PDF).
 import type { UploadTask } from 'firebase/storage';
 import { useEffect, useState } from 'react';
-import { ChildChips, Icon, useToast } from '../components';
+import { ChildChips, Icon, LoadError, useToast } from '../components';
 import { useStore } from '../store';
 import { CLASS3_BOOKS } from '../data';
 import { gaps, mergePages } from '../bookPages';
-import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, useAllBooks, moveChapter, type BookDoc, type ChapterDoc } from '../library';
+import { BriefProgress } from './BriefProgress';
+import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, briefInfo, retryBrief, useAllBooks, moveChapter, updateBook, deleteBook, type BookDoc, type ChapterDoc } from '../library';
 
 const MAX_FILES = 30;
 const MAX_PDF_MB = 22;
@@ -29,9 +30,57 @@ export function LibraryLive({ header }: { header: React.ReactNode }) {
       ) : book ? (
         <BookView book={book} onBack={() => setBookId(null)} />
       ) : (
-        books===undefined ? <p role="alert">Books could not load. Check network and sign-in.</p> : <BookList cls={child.cls} books={books} onOpen={setBookId} />
+        books===undefined ? <LoadError what="Books" /> : <BookList cls={child.cls} books={books} onOpen={setBookId} />
       )}
       <span className="note spacer">Family use only: किताबों के scans सिर्फ़ आपके family account में रहते हैं, किसी और family के साथ share नहीं होते।</span>
+    </div>
+  );
+}
+
+function BookProgress({ book }: { book: BookDoc }) {
+  const chapters = useChapters(book.id);
+  if (!chapters) return null;
+  const total = book.contents?.length ?? 0;
+  const ready = chapters.filter(chapterReady).length;
+  return (
+    <span className="small muted">
+      {total ? `${chapters.length} of ${total} chapters uploaded` : `${chapters.length} chapters uploaded · Index नहीं`}
+      {chapters.length > 0 && ready < chapters.length ? ` · ${chapters.length - ready} पढ़े जा रहे` : ''}
+    </span>
+  );
+}
+
+function BookEdit({ book, empty, onDone }: { book: BookDoc; empty: boolean; onDone: (msg?: string, deleted?: boolean) => void }) {
+  const [title, setTitle] = useState(book.title);
+  const [subject, setSubject] = useState(book.subject);
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [err, setErr] = useState('');
+  const run = async (f: () => Promise<void>, msg: string, deleted?: boolean) => {
+    setBusy(true); setErr('');
+    try { await f(); onDone(msg, deleted); } catch { setErr('Save नहीं हुआ। Internet check करके फिर try करो।'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card col" style={{ gap: 8, padding: 14 }}>
+      <label className="small" htmlFor="be-title" style={{ fontWeight: 700 }}>Book का नाम</label>
+      <input id="be-title" style={box} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
+      <label className="small" htmlFor="be-subject" style={{ fontWeight: 700 }}>Subject</label>
+      <input id="be-subject" style={box} value={subject} maxLength={30} list="subjects-edit" onChange={(e) => setSubject(e.target.value)} />
+      <datalist id="subjects-edit">{['English', 'Hindi', 'Maths', 'Science', 'EVS', 'Social Studies', 'Computer', 'ICT', 'GK'].map((s) => <option key={s} value={s} />)}</datalist>
+      {err && <span role="alert" className="note">{err}</span>}
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" style={{ height: 44, flex: 1, background: 'transparent', color: '#fff', boxShadow: 'inset 0 0 0 2px var(--navy-line)', fontSize: 14 }} onClick={() => onDone()}>रहने दो</button>
+        <button className="btn primary" style={{ height: 44, flex: 1, fontSize: 14 }} disabled={busy || !title.trim() || (title.trim() === book.title && subject.trim() === book.subject)} onClick={() => run(() => updateBook(book.id, { title, subject }), 'Book update हो गई ✓')}>Save</button>
+      </div>
+      {!empty ? <span className="small muted">Book हटाने के लिए पहले इसके chapters हटाओ या दूसरी book में भेजो।</span> : !sure ? (
+        <button className="small" style={{ alignSelf: 'flex-start', border: 0, background: 'transparent', color: '#FF8A8A', fontWeight: 700, padding: 4 }} onClick={() => setSure(true)}>Book हटाओ</button>
+      ) : (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small grow">"{book.title}" हट जाएगी (Index भी)।</span>
+          <button className="small" style={{ border: 0, borderRadius: 10, background: 'transparent', color: '#fff', padding: '6px 10px', boxShadow: 'inset 0 0 0 1px var(--navy-line)' }} onClick={() => setSure(false)}>रहने दो</button>
+          <button className="small" disabled={busy} style={{ border: 0, borderRadius: 10, background: '#C9302C', color: '#fff', padding: '6px 10px', fontWeight: 700 }} onClick={() => run(() => deleteBook(book.id), 'Book हट गई', true)}>हाँ, हटाओ</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -90,7 +139,10 @@ function BookList({ cls, books, onOpen }: { cls: number; books: BookDoc[] | null
         {books.map((b) => (
           <button key={b.id} onClick={() => onOpen(b.id)} className="row" style={{ minHeight: 52, borderRadius: 12, border: 0, background: 'var(--navy-card)', color: '#fff', gap: 10, padding: '8px 12px', textAlign: 'left' }}>
             <span style={{ fontSize: 11, fontWeight: 800, width: 60, flex: 'none' }} className="muted">{b.subject}</span>
-            <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{b.title}</span>
+            <span className="grow col" style={{ gap: 2 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{b.title}</span>
+              <BookProgress book={b} />
+            </span>
             <span aria-hidden="true" style={{ fontSize: 18, opacity: 0.7 }}>›</span>
           </button>
         ))}
@@ -105,6 +157,7 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
   const toast = useToast();
   const [adding, setAdding] = useState<{ no?: number; title?: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const uploaded = new Map((chapters ?? []).map((c) => [c.no, c]));
 
   return (
@@ -113,9 +166,11 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
         <button className="icon-btn" aria-label="Books पर वापस" onClick={onBack} style={{ background: 'var(--navy-card)', color: '#fff' }}>‹</button>
         <div className="col grow" style={{ gap: 2 }}>
           <span style={{ fontSize: 16, fontWeight: 800 }}>{book.title}</span>
-          <span className="small muted">{book.subject} · Class {book.cls} · {chapters?.length ?? 0} chapters uploaded{book.contents?.length ? ` · Index: ${book.contents.length} chapters` : ''}</span>
+          <span className="small muted">{book.subject} · Class {book.cls} · {book.contents?.length ? `${chapters?.length ?? 0} of ${book.contents.length} chapters uploaded` : `${chapters?.length ?? 0} chapters uploaded`}</span>
         </div>
+        <button className="icon-btn" aria-label="Book का नाम बदलो या हटाओ" aria-expanded={editing} onClick={() => setEditing(!editing)} style={{ background: 'var(--navy-card)', color: '#fff' }}><Icon name="pen" size={18} /></button>
       </div>
+      {editing && <BookEdit book={book} empty={(chapters ?? []).length === 0} onDone={(m, deleted) => { setEditing(false); if (m) toast.show(m); if (deleted) onBack(); }} />}
 
       {adding ? (
         <ChapterForm book={book} chapters={chapters ?? []} start={adding} onDone={(msg) => { setAdding(null); if (msg) toast.show(msg); }} />
@@ -292,7 +347,7 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
       <b style={{ fontSize: 17 }}>Chapter save हो गया</b>
       <span>{done}</span>
       {!!missing.length && <span className="small">कुछ pages बाक़ी हैं: {missing.join(', ')}। बाद में "Pages जोड़ो" से जोड़ सकते हैं।</span>}
-      <span className="small muted">Teacher अभी पीछे से ये chapter पढ़ रही है (1–2 minute)। Chapter list में "✓ Teacher तैयार" दिखे, फिर class में बच्चे को सीधे पढ़ाना शुरू करेगी।</span>
+      <span className="small muted">Priya Ma'am अब ये chapter check कर रही हैं; chapter list में % और बचे minutes दिखेंगे। "✓ Teacher तैयार" होते ही बच्चा class में ये chapter चुन सकेगा।</span>
       <div className="row" style={{ gap: 8, width: '100%' }}>
         <button className="btn" style={ghost} onClick={() => onDone(`Ch ${n} saved ✓`)}>Done</button>
         <button className="btn primary" style={{ height: 48, flex: 1 }} onClick={() => { setDone(''); setFiles([]); setRanges([]); setNo(''); setTitle(''); setProgress(null); notify(''); setStep(1); }}>एक और chapter</button>
@@ -435,12 +490,6 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
   );
 }
 
-function BriefBadge({ ch }: { ch: ChapterDoc }) {
-  const ready = chapterReady(ch);
-  const look = ready ? ['#14A38B', '✓ Teacher तैयार'] : ch.briefStatus === 'error' ? ['#E5484D', '⚠ पढ़ नहीं पाई'] : ['#6B5BD6', 'Teacher पढ़ रही है…'];
-  return <span title={ch.briefStatus === 'error' ? ch.briefError : undefined} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: look[0], color: '#fff', whiteSpace: 'nowrap' }}>{look[1]}</span>;
-}
-
 function MoveChapter({ bookId, ch, onDone }: { bookId: string; ch: ChapterDoc; onDone: (msg?: string) => void }) {
   const books = useAllBooks();
   const [to, setTo] = useState(bookId);
@@ -515,12 +564,17 @@ function ChapterRow({ bookId, ch, open, onToggle, notify }: { bookId: string; ch
         <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
         <span className="col" style={{ alignItems: 'flex-end', gap: 2, flex: 'none' }}>
           <span className="small muted">{ch.files.length} {ch.files.length === 1 ? 'file' : 'files'}</span>
-          <BriefBadge ch={ch} />
+          <BriefProgress ch={ch} parent />
         </span>
       </button>
       {open && (
         <div className="col" style={{ gap: 8, padding: '0 12px 12px' }}>
-          {ch.briefStatus === 'error' && !chapterReady(ch) && <span className="note">Teacher ये pages नहीं पढ़ पाई: {ch.briefError}. Class में चुनने पर वो फिर कोशिश करेगी; ना हो तो pages साफ़ photo से दोबारा जोड़ें।</span>}
+          {briefInfo(ch).state === 'error' && (
+            <div className="col" style={{ gap: 6 }}>
+              <span className="note">Priya Ma'am ये pages नहीं पढ़ पाईं{ch.briefError ? `: ${ch.briefError}` : ''}। फिर से पढ़वाओ; ना हो तो साफ़ photo से pages दोबारा जोड़ो।</span>
+              <button className="btn blue" style={{ width: 'auto', alignSelf: 'flex-start', height: 38, padding: '0 14px', fontSize: 13 }} onClick={() => retryBrief(bookId, ch.id).then(() => toast.show('Teacher फिर से पढ़ रही है…')).catch(() => toast.show('नहीं हो पाया, internet check करो'))}>↻ फिर से पढ़वाओ</button>
+            </div>
+          )}
           <small>Pages: {ch.files.map(f=>f.start?(f.start===f.end?f.start:f.start+'–'+f.end):'unknown').join(', ')} {gaps(ch.files).length?' · Missing '+gaps(ch.files).join(', '):''}</small>
           {!urls ? <span className="small muted">Loading…</span> : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>

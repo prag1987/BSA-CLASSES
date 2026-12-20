@@ -47,7 +47,7 @@ export type ClassExtras = { mode?: ClassMode; contentsNo?: number; focus?: strin
 export const classAway = { label: '', back: false };
 export const nextClass: { plan: null | ({ label: string; bookId?: string; chapterId?: string } & ClassExtras) } = { plan: null };
 
-export async function teacherTurn(input: ClassExtras & { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
+export async function teacherTurn(input: ClassExtras & { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string; switchTo?: { bookId: string; chapterId?: string; contentsNo?: number; label: string } }) {
   return (await fn<typeof input, TeacherTurn>('teach')(input)).data;
 }
 

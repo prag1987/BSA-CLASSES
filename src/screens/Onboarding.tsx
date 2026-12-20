@@ -57,7 +57,7 @@ export function Login() {
       if (state.mode === 'local') toast.show('Prototype: signed in as a test parent');
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
-      toast.show(code === 'auth/popup-closed-by-user' ? 'Sign-in was closed. Try again.' : 'Could not sign in. Check the internet and try again.');
+      toast.show(code === 'auth/popup-closed-by-user' ? 'Sign-in band ho gaya. Phir try karo.' : 'Sign in nahi hua. Internet check karke phir try karo.');
     } finally {
       setBusy(false);
     }

@@ -1,12 +1,13 @@
 // The live AI class (cloud mode): the teaching engine runs the lesson turn by turn.
 // The first class for a child is an orientation class (the server decides from past lessons).
 import { useEffect, useRef, useState } from 'react';
-import { Icon, useToast } from '../components';
+import { Icon, LoadError, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
-import { useBooks, useChapters, chapterReady } from '../library';
+import { useBooks, useChapters, chapterReady, type ChapterDoc } from '../library';
+import { BriefProgress } from './BriefProgress';
 import { BookList } from './BookList';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
@@ -67,38 +68,38 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
   return <LessonPicker childId={child.id} cls={child.cls} name={child.name} onPick={setPlan} />;
 }
 
-function LessonPicker({ childId, cls, name, onPick }: { childId: string; cls: number; name: string; onPick: (p: Plan) => void }) {
+function LessonPicker({ childId, cls, name, onPick, onClose }: { childId: string; cls: number; name: string; onPick: (p: Plan) => void; onClose?: () => void }) {
   const books = useBooks(cls);
   const [bookId, setBookId] = useState<string | null>(null);
   const chapters = useChapters(bookId);
   const book = books?.find((b) => b.id === bookId);
   const tile = { minHeight: 54, borderRadius: 16, border: 0, background: '#24533F', color: 'var(--chalk)', padding: '10px 14px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 600 } as const;
   return (
-    <div className="screen green" style={{ background: 'var(--green-deep)', gap: 12 }}>
+    <div className="screen green" style={{ background: 'var(--green-deep)', gap: 12, ...(onClose ? { position: 'fixed', inset: 0, zIndex: 60, overflowY: 'auto' } : {}) }} role={onClose ? 'dialog' : undefined} aria-modal={onClose ? true : undefined}>
       <div className="row" style={{ gap: 10 }}>
-        <button className="icon-btn" aria-label="Back" onClick={() => (bookId ? setBookId(null) : go('home'))} style={{ background: '#24533F', color: 'var(--chalk)' }}>‹</button>
+        <button className="icon-btn" aria-label="Back" onClick={() => (bookId ? setBookId(null) : onClose ? onClose() : go('home'))} style={{ background: '#24533F', color: 'var(--chalk)' }}>‹</button>
         <div className="col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 18, fontWeight: 800 }}>{bookId ? 'Kaun sa chapter?' : 'Aaj kya padhenge?'}</span>
+          <span className="display" style={{ fontSize: 18, fontWeight: 800 }}>{bookId ? 'Kaun sa chapter?' : onClose ? 'Book ya chapter badlo' : 'Aaj kya padhenge?'}</span>
           <span className="small muted">{name} · Class {cls}{book ? ` · ${book.subject}` : ''}</span>
         </div>
       </div>
 
       {!bookId && (
         <>
-          {books === undefined ? <p role="alert">Books could not load. Retry online.</p> : books === null ? <span className="muted">Loading…</span> : books.length === 0 ? (
+          {books === undefined ? <LoadError what="Books" /> : books === null ? <span className="muted">Loading…</span> : books.length === 0 ? (
             <span className="note">Abhi Class {cls} ki koi book nahi hai. Mummy/Papa se Parent Zone → Books mein book add karwao. Tab tak Priya Ma'am khud topic chunengi.</span>
           ) : (
             <BookList childId={childId} books={books} tileStyle={tile} onOpen={(b) => setBookId(b.id)} />
           )}
-          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Priya Ma'am khud chunein</button>
+          {!onClose && <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Priya Ma'am khud chunein</button>}
         </>
       )}
 
       {bookId && (
         chapters === undefined ? <p role="alert">Chapters nahi khul paye. Internet check karo.</p> : chapters === null ? <span className="muted">Loading…</span> : (() => {
           const rows = [
-            ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined, ready: chapterReady(c) })),
-            ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined, ready: false })),
+            ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined, ready: chapterReady(c), ch: c as ChapterDoc | undefined })),
+            ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined, ready: false, ch: undefined as ChapterDoc | undefined })),
           ].sort((a, b) => a.no - b.no);
           return rows.length === 0 ? (
             <>
@@ -108,13 +109,13 @@ function LessonPicker({ childId, cls, name, onPick }: { childId: string; cls: nu
           ) : (
             <div className="col" style={{ gap: 8 }}>
               {rows.map((c) => (
-                <button key={c.no} style={tile} onClick={() => onPick(c.id ? { bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` } : { bookId, contentsNo: c.no, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
+                <button key={c.no} style={{ ...tile, opacity: c.id && !c.ready ? 0.65 : 1 }} disabled={!!c.id && !c.ready} onClick={() => onPick(c.id ? { bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` } : { bookId, contentsNo: c.no, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
                   <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
                   <span className="grow">{c.title}</span>
-                  <span className="small muted">{c.pages ? (c.ready ? `✓ ${c.pages} pages` : `${c.pages} pages`) : 'Index only'}</span>
+                  {c.ch ? <BriefProgress ch={c.ch} /> : <span className="small muted">Index only</span>}
                 </button>
               ))}
-              <span className="small muted">"Index only" chapters: teacher ke paas sirf naam hai, woh book ka page camera se dikhane ko kahegi.</span>
+              <span className="small muted">"Checking the book" wale chapters Priya Ma'am ke padhne ke baad khulenge. "Index only": Ma'am ke paas sirf naam hai, woh book ka page camera se dikhane ko kahengi.</span>
             </div>
           );
         })()
@@ -151,6 +152,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [startError, setStartError] = useState('');
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [label, setLabel] = useState(plan.label);
   useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
   const listenTimer = useRef<number | undefined>(undefined);
@@ -174,7 +177,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   }, []);
 
   // One teacher turn: send what the child said/showed, show and speak the reply.
-  const step = async (action: 'start' | 'reply', message?: string, image?: string, help=false) => {
+  const step = async (action: 'start' | 'reply', message?: string, image?: string, help=false, switchTo?: { bookId: string; chapterId?: string; contentsNo?: number; label: string }) => {
     if (!active.current || closing.current || !child || busy || paused) return;
     setBusy(true);
     if (action === 'start') setStartError('');
@@ -182,10 +185,11 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(Book ka page dikhaya)' }] : history;
     try {
-      const t = await teacherTurn({ action, help, protocol:2, revision:revision.current, seconds:secs, label:plan.label, sessionId, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
+      const t = await teacherTurn({ action, help, protocol:2, revision:revision.current, seconds:secs, label:label, sessionId, childId: child.id, history, message, image, switchTo, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
       if (!active.current || closing.current) return;
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
+      if (switchTo) setLabel(switchTo.label);
       setTurn(t);
       if (t.stars) setStars((n) => n + (t.stars ?? 0));
       setHistory([...sent, { role: 'teacher', text: t.say }]);
@@ -273,14 +277,14 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     try {
       const result = await endClass({ protocol:2, revision:revision.current, seconds:secs, childId: child.id, sessionId, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
       if (!active.current) return;
-      if (result.summaryStatus === 'empty') toast.show('No answers yet. Class closed.');
-      else if (result.summaryStatus === 'unavailable') toast.show('Class saved. AI summary unavailable.');
-      else toast.show(!counts ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.` : already ? 'Extra class saved · well done!' : 'Class saved · attendance marked for today');
+      if (result.summaryStatus === 'empty') toast.show('Abhi koi jawab nahi tha. Class band.');
+      else if (result.summaryStatus === 'unavailable') toast.show('Class save ho gayi ✓');
+      else toast.show(!counts ? `Class save ho gayi (${minutes} min). Attendance ke liye ${state.presentMinutes} min chahiye.` : already ? 'Extra class save ho gayi · shabash!' : 'Class save ho gayi · aaj ki attendance lag gayi ✓');
       setTimeout(() => { if (active.current) go('home'); }, 1500);
     } catch {
       closing.current = false;
       if (!active.current) return;
-      toast.show('Could not save. Check the internet and press End again.');
+      toast.show('Save nahi hua. Internet check karke End phir dabao.');
       setSaving(false);
     }
   };
@@ -306,7 +310,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         <div className="grow col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'Pehli class · Orientation' : plan.label !== 'Class' ? plan.label : turn?.board.title || 'Class'}</span>
+          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'Pehli class · Orientation' : label !== 'Class' ? label : turn?.board.title || 'Class'}</span>
           <span className="small muted">{child.name} · Class {child.cls} {turn?.phase && ' · '+turn.phase}</span>
         </div>
         <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
@@ -393,6 +397,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <button style={chip} onClick={() => { stopVoice(); toast.show("Priya Ma'am ruk gayin"); }}>Ma'am, ruko</button>
         <button style={chip} disabled={busy} onClick={() => step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye',undefined,true)}>Hindi mein samjhao</button>
         <button style={chip} onClick={() => setTyping(!typing)}>⌨ Type</button>
+        {!turn?.orientation && plan.mode !== 'test' && <button style={chip} disabled={busy || !turn} onClick={() => { stopVoice(); setSwitching(true); }}>📚 Book badlo</button>}
       </div>
 
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
@@ -405,12 +410,16 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <span style={{ width: 56 }} />
         <button disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
+      {switching && (
+        <LessonPicker childId={child.id} cls={child.cls} name={child.name} onClose={() => setSwitching(false)}
+          onPick={(p) => { setSwitching(false); if (p.bookId) void step('reply', `Ma'am, ab ${p.label} padhna hai`, undefined, false, { bookId: p.bookId, chapterId: p.chapterId, contentsNo: p.contentsNo, label: p.label }); }} />
+      )}
       {confirmCopy && (
         <div role="dialog" aria-modal="true" aria-labelledby="copy-title" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setConfirmCopy(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', color: 'var(--green)', borderRadius: '24px 24px 0 0', padding: '20px 18px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span id="copy-title" className="display" style={{ fontSize: 19, fontWeight: 900 }}>Copy check karein?</span>
             <span style={{ fontSize: 14, lineHeight: 1.5 }}>Class yahin ruk jayegi. Copy check ke baad "Class par wapas" dabao, wahi se shuru hogi.</span>
-            <button className="btn primary" autoFocus onClick={() => { setConfirmCopy(false); stopVoice(); rec.current?.abort(); classAway.label = plan.label; go('copy'); }}>Haan, copy dikhao</button>
+            <button className="btn primary" autoFocus onClick={() => { setConfirmCopy(false); stopVoice(); rec.current?.abort(); classAway.label = label; go('copy'); }}>Haan, copy dikhao</button>
             <button className="btn chalk" onClick={() => setConfirmCopy(false)}>Class mein raho</button>
           </div>
         </div>
