@@ -9,6 +9,7 @@ export type Snapshot = Version & {
   subject:string; concept:string; hinted:boolean; questionsAsked:number; selfSolved:number;
   turn: { say: string }; hasAnswer: boolean;
   mode?: string; contentsNo?: number; focus?: string[]; chapterIds?: string[];
+  special?: { kind: string; when: string; game?: string }; activities?: string[];
 };
 
 export function checkVersion(current: Version | undefined, expected: Version) {

@@ -10,7 +10,10 @@ export type Memory = {
   profile: Record<string, string>;
   recent: Entry[];
   review: string[];
+  facts?: string[];   // small personal things the child shared (pets, cricket team, family news)
+  extras?: { lastChat?: string; lastQuiz?: string; lastGame?: string; lastTest?: string }; // IST dates
 };
+const todayIST = () => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date());
 const short = (v: unknown, n: number) => typeof v === 'string' ? v.trim().slice(0, n) : '';
 
 export function advance(m: Memory, row: Record<string, unknown>): Memory {
@@ -29,7 +32,15 @@ export function advance(m: Memory, row: Record<string, unknown>): Memory {
   const difficulty = short(row.stuckOn, 140);
   const entry = { topic: short(row.topic, 100), summary: short(row.summary, 450), nextStep: short(row.nextStep, 180) };
   const review = difficulty ? [difficulty, ...m.review.filter(v => v !== difficulty)].slice(0, 6) : m.review;
-  return { childId: m.childId, profile, review, recent: [entry, ...m.recent].slice(0, 3) };
+  const told = Array.isArray(row.personalFacts) ? row.personalFacts.map((f) => short(f, 120)).filter(Boolean) : [];
+  const facts = [...told, ...(m.facts ?? []).filter((f) => !told.includes(f))].slice(0, 12);
+  const day = todayIST();
+  const extras = { ...(m.extras ?? {}) };
+  if (row.activity === 'chat') extras.lastChat = day;
+  if (row.activity === 'quiz') extras.lastQuiz = day;
+  if (row.activity === 'game') extras.lastGame = day;
+  if (row.kind === 'test') extras.lastTest = day;
+  return { childId: m.childId, profile, review, recent: [entry, ...m.recent].slice(0, 3), facts, extras };
 }
 
 export function memoryRef(family: DocumentReference, childId: string) {
@@ -64,6 +75,44 @@ export function teacherNotes(m: Memory) {
     'Start with one relevant recall question before new material. Prior difficulties may be resolved; verify before assuming. ' +
     'Do not claim homework was assigned unless explicitly recorded. Respect the selected chapter. ' +
     JSON.stringify({ profile, recent, review });
+}
+
+export type Special = { kind: 'none' | 'checkin' | 'interest' | 'family' | 'quiz' | 'game'; when: 'start' | 'middle' | 'end'; game?: string };
+const GAMES = ['Number guess (I think of a number, you guess with hints)', 'Word chain (next word starts with last letter)', 'Odd one out', 'Quick spell race', 'Riddle time', 'Fast mental maths (3 quick sums)', 'Rhyming words', 'Opposite words'];
+
+/** Decide, without a fixed pattern, whether this class gets a little extra: a check-in chat, a quiz or a game. */
+export function pickSpecial(m: Memory, seed: string): Special {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  const since = (d?: string) => (d ? Math.floor((Date.parse(todayIST()) - Date.parse(d)) / 86400000) : 99);
+  const x = m.extras ?? {};
+  const when = (['start', 'middle', 'middle', 'end'] as const)[Math.floor(rnd() * 4)];
+  const r = rnd();
+  const quizChance = since(x.lastTest) === 1 ? 0.45 : since(x.lastQuiz) >= 4 ? 0.18 : 0.04;
+  const gameChance = since(x.lastGame) >= 5 ? 0.14 : 0.03;
+  const chatChance = since(x.lastChat) >= 3 ? 0.3 : 0.06;
+  if (r < quizChance) return { kind: 'quiz', when: when === 'start' ? 'middle' : when };
+  if (r < quizChance + gameChance) return { kind: 'game', when: 'middle', game: GAMES[Math.floor(rnd() * GAMES.length)] };
+  if (r < quizChance + gameChance + chatChance) {
+    const kinds = (m.profile.likes || (m.facts ?? []).length ? ['checkin', 'interest', 'family'] : ['checkin', 'family']) as Special['kind'][];
+    return { kind: kinds[Math.floor(rnd() * kinds.length)], when: when === 'end' ? 'start' : when };
+  }
+  return { kind: 'none', when: 'middle' };
+}
+
+export function specialRules(s: Special, m: Memory) {
+  const facts = (m.facts ?? []).length || m.profile.likes ? `Things the child has told you (use one naturally, never list them): ${JSON.stringify({ likes: m.profile.likes, facts: m.facts ?? [] })}.` : '';
+  const at = s.when === 'start' ? 'in your first or second turn' : s.when === 'end' ? 'just before the wrap-up' : 'somewhere in the middle, at a natural pause';
+  const base = `Be a real, warm tutor, not a script: vary greetings and praise words every class, react to what the child says, sometimes share a tiny relatable comment. Never announce that something was planned. ${facts}`;
+  switch (s.kind) {
+    case 'checkin': return `${base}\nThis class, ${at}: a short friendly check-in ("aaj din kaisa raha?", what they did at school) for 1–2 turns, then back to study. Set activity="chat" on those turns.`;
+    case 'family': return `${base}\nThis class, ${at}: ask kindly about home for 1–2 turns (e.g. how everyone at home is, any festival/plans), no personal details like address. Set activity="chat" on those turns.`;
+    case 'interest': return `${base}\nThis class, ${at}: chat for 1–2 turns about something the child likes (e.g. if cricket: a recent or upcoming match, favourite player). If you are not sure about real current events, ask the child instead of stating facts. Set activity="chat" on those turns.`;
+    case 'quiz': return `${base}\nThis class, ${at}: a surprise 3-question QUIZ on recent topics, fun tone ("Quiz time!"), each with 3–4 tap options, 1 star per correct answer. Set activity="quiz" and stars on those turns. Then continue the lesson.`;
+    case 'game': return `${base}\nThis class, ${at}: a 2–3 minute learning GAME: ${s.game}. Keep it playful, use tap options where possible, give stars. Set activity="game" on those turns. Then continue the lesson.`;
+    default: return `${base}\nNo special activity this class: just teach well. Small personal touches are fine.`;
+  }
 }
 
 export async function commitLesson(family: DocumentReference, initial: Memory,

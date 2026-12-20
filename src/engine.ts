@@ -12,7 +12,7 @@ export async function hasLessons(childId: string) {
 }
 
 export type Turn = { role: 'teacher' | 'child'; text: string };
-export type TeacherTurn = { phase?:string; revision: number; say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
+export type TeacherTurn = { activity?: 'none'|'chat'|'quiz'|'game'; stars?: number; phase?:string; revision: number; say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
 export type CopyResult = {
   taskStatus?:string; pages: number;
   subject: string; readable: boolean; praise: string; neatness: string; correct: number; total: number;

@@ -130,6 +130,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [listening, setListening] = useState(false);
   const [typing, setTyping] = useState(false);
   const [micMessage, setMicMessage] = useState('');
+  const [stars, setStars] = useState(0);
   const [autoPending, setAutoPending] = useState(false);
   const [draft, setDraft] = useState('');
   const [heard, setHeard] = useState('');
@@ -172,6 +173,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
       setTurn(t);
+      if (t.stars) setStars((n) => n + (t.stars ?? 0));
       setHistory([...sent, { role: 'teacher', text: t.say }]);
       if (t.say) void sayText(t.say, voiceLang);
     } catch (e) {
@@ -311,6 +313,12 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         )}
       </div>
 
+      {turn?.activity && turn.activity !== 'none' && (
+        <div className="row" style={{ gap: 8, alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: turn.activity === 'chat' ? '#3B6E57' : 'var(--orange)', color: turn.activity === 'chat' ? 'var(--chalk)' : 'var(--ink)', fontWeight: 800, fontSize: 14 }}>
+          {turn.activity === 'quiz' ? '🎯 Quiz time!' : turn.activity === 'game' ? '🎲 Game time!' : '💬 Gup-shup'}
+          {turn.activity !== 'chat' && stars > 0 && <span>{'⭐'.repeat(Math.min(stars, 10))}</span>}
+        </div>
+      )}
       {micMessage && !listening && (
         <div role="status" className="row" style={{ gap: 8, background: '#3B2A12', color: '#FFE2C2', borderRadius: 14, padding: '8px 12px', fontSize: 13, lineHeight: 1.4 }}>
           <span className="grow">{micMessage}</span>
