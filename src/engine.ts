@@ -43,6 +43,8 @@ export async function recoverClass(childId:string) {
 export type ClassMode = 'class' | 'practice' | 'test' | 'revision';
 export type ClassExtras = { mode?: ClassMode; contentsNo?: number; focus?: string[]; chapterIds?: string[] };
 /** A class that another screen (copy check, weekly test, exam prep) asks the classroom to start next. */
+/** Set when the child leaves a running class to check their copy; the copy screen shows "Class par wapas". */
+export const classAway = { label: '', back: false };
 export const nextClass: { plan: null | ({ label: string; bookId?: string; chapterId?: string } & ClassExtras) } = { plan: null };
 
 export async function teacherTurn(input: ClassExtras & { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {

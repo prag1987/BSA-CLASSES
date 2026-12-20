@@ -5,7 +5,7 @@ import { Icon, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
-import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
+import { classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady } from '../library';
 import { BookList } from './BookList';
 
@@ -33,19 +33,35 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
       if (cancelled) return;
       setFirst(!has);
       const asked = nextClass.plan; nextClass.plan = null;
-      if (old) setSaved(old);
-      else if (!has) setPlan({label:'पहली class · Orientation'});
+      const back = classAway.back; classAway.back = false;
+      if (old) { setSaved(old); if (back) setPlan({ label: old.label, bookId: old.bookId, chapterId: old.chapterId }); }
+      else if (!has) setPlan({label:'Pehli class · Orientation'});
       else if (asked) setPlan(asked);
     }).catch(()=>{if (!cancelled) setLoadError(true);});
     return ()=>{cancelled=true;};
   }, [child?.id]);
   if (!child) { go('who'); return null; }
-  if (loadError) return <div className="screen green">Saved class could not be checked.<button className="btn chalk" onClick={()=>location.reload()}>Retry</button><button className="btn chalk" onClick={()=>go('home')}>Home</button></div>;
-  if (saved && !plan) return <div className="screen green" style={{gap:16}}>
-    <h2>{child.name} · {saved.label}</h2><p>{saved.turn.text || saved.turn.say}</p>
-    <button className="btn primary" onClick={()=>setPlan({label:saved.label,bookId:saved.bookId,chapterId:saved.chapterId})}>Resume class · {Math.floor(saved.seconds/60)} min</button>
-    <button className="btn chalk" onClick={()=>go('home')}>Back home</button>
-  </div>;
+  if (loadError) return (
+    <div className="screen green" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+      <span aria-hidden="true" style={{ fontSize: 44 }}>📶</span>
+      <h2 style={{ fontSize: 20 }}>Class nahi khul payi</h2>
+      <p role="alert" style={{ margin: 0, lineHeight: 1.5 }}>Internet check karo aur phir try karo.</p>
+      <button className="btn primary" onClick={() => location.reload()}>↻ Phir try karo</button>
+      <button className="btn chalk" onClick={() => go('home')}>Home</button>
+    </div>
+  );
+  if (saved && !plan) return (
+    <div className="screen green" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14 }}>
+      <div className="card chalk col" style={{ gap: 10, padding: 18 }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--orange-deep)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Adhoori class</span>
+        <span className="display" style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.25 }}>{saved.label}</span>
+        <span className="small" style={{ color: '#3D5C4F' }}>{child.name} · {Math.floor(saved.seconds / 60)} min ho chuke</span>
+        {(saved.turn.text || saved.turn.say) && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, padding: '10px 12px', borderRadius: 14, background: '#E7EADF' }}>Priya Ma'am: “{(saved.turn.text || saved.turn.say).slice(0, 180)}”</p>}
+      </div>
+      <button className="btn primary" onClick={() => setPlan({ label: saved.label, bookId: saved.bookId, chapterId: saved.chapterId })}>▶ Wahi class jaari rakho</button>
+      <button className="btn chalk" onClick={() => go('home')}>Home</button>
+    </div>
+  );
   if (plan) return <AiClassRun saved={saved} plan={plan} onUnavailable={onUnavailable} />;
   if (first === null) return <div className="screen green" style={{ justifyContent: 'center', alignItems: 'center' }}><span className="muted">Loading…</span></div>;
   return <LessonPicker childId={child.id} cls={child.cls} name={child.name} onPick={setPlan} />;
@@ -62,7 +78,7 @@ function LessonPicker({ childId, cls, name, onPick }: { childId: string; cls: nu
       <div className="row" style={{ gap: 10 }}>
         <button className="icon-btn" aria-label="Back" onClick={() => (bookId ? setBookId(null) : go('home'))} style={{ background: '#24533F', color: 'var(--chalk)' }}>‹</button>
         <div className="col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 18, fontWeight: 800 }}>{bookId ? 'कौन सा chapter?' : 'आज क्या पढ़ेंगे?'}</span>
+          <span className="display" style={{ fontSize: 18, fontWeight: 800 }}>{bookId ? 'Kaun sa chapter?' : 'Aaj kya padhenge?'}</span>
           <span className="small muted">{name} · Class {cls}{book ? ` · ${book.subject}` : ''}</span>
         </div>
       </div>
@@ -70,24 +86,24 @@ function LessonPicker({ childId, cls, name, onPick }: { childId: string; cls: nu
       {!bookId && (
         <>
           {books === undefined ? <p role="alert">Books could not load. Retry online.</p> : books === null ? <span className="muted">Loading…</span> : books.length === 0 ? (
-            <span className="note">अभी Class {cls} की कोई book library में नहीं है। Parent Zone → Books में book और chapter upload करो। तब तक teacher खुद topic चुनेगी।</span>
+            <span className="note">Abhi Class {cls} ki koi book nahi hai. Mummy/Papa se Parent Zone → Books mein book add karwao. Tab tak Priya Ma'am khud topic chunengi.</span>
           ) : (
             <BookList childId={childId} books={books} tileStyle={tile} onOpen={(b) => setBookId(b.id)} />
           )}
-          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Teacher खुद तय करे</button>
+          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Priya Ma'am khud chunein</button>
         </>
       )}
 
       {bookId && (
-        chapters === undefined ? <p role="alert">Chapters नहीं खुल पाए। Internet check करो।</p> : chapters === null ? <span className="muted">Loading…</span> : (() => {
+        chapters === undefined ? <p role="alert">Chapters nahi khul paye. Internet check karo.</p> : chapters === null ? <span className="muted">Loading…</span> : (() => {
           const rows = [
             ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined, ready: chapterReady(c) })),
             ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined, ready: false })),
           ].sort((a, b) => a.no - b.no);
           return rows.length === 0 ? (
             <>
-              <span className="note">इस book का Index या कोई chapter अभी upload नहीं हुआ। Parent Zone → Books में Index की photo जोड़ें।</span>
-              <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>फिर भी {book?.subject} पढ़ो</button>
+              <span className="note">Is book ka Index ya chapter abhi upload nahi hua. Mummy/Papa se Parent Zone → Books mein Index ki photo add karwao.</span>
+              <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>Phir bhi {book?.subject} padho</button>
             </>
           ) : (
             <div className="col" style={{ gap: 8 }}>
@@ -134,6 +150,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [speaking, setSpeakingState] = useState(false);
   const [startError, setStartError] = useState('');
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmCopy, setConfirmCopy] = useState(false);
   useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
   const listenTimer = useRef<number | undefined>(undefined);
@@ -163,7 +180,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     if (action === 'start') setStartError('');
     stopVoice();
     setHeard(message ?? '');
-    const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
+    const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(Book ka page dikhaya)' }] : history;
     try {
       const t = await teacherTurn({ action, help, protocol:2, revision:revision.current, seconds:secs, label:plan.label, sessionId, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
       if (!active.current || closing.current) return;
@@ -180,7 +197,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       console.warn('teach failed', code, err.message);
       if (code.includes('aborted')) location.reload();
       else if (action === 'start') setStartError(code.includes('resource-exhausted') ? 'Aaj ki class limit poori ho gayi. Kal phir milte hain!' : code.includes('unavailable') || code.includes('deadline') || code.includes('internal') ? 'Teacher tak pahunch nahi paye. Internet check karo aur phir try karo.' : err.message && code.includes('failed-precondition') ? err.message : 'Class shuru nahi ho payi. Thodi der baad phir try karo.');
-      else toast.show(code.includes('resource-exhausted') ? 'आज की class limit पूरी हो गई' : err.message && code.includes('failed-precondition') ? err.message : 'Teacher तक पहुँच नहीं पाए। Internet देखो और फिर try करो।');
+      else toast.show(code.includes('resource-exhausted') ? 'Aaj ki class limit poori ho gayi' : err.message && code.includes('failed-precondition') ? err.message : 'Priya Ma\'am tak pahunch nahi paye. Internet dekho aur phir try karo.');
     } finally {
       setBusy(false);
     }
@@ -289,7 +306,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         <div className="grow col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'पहली class · Orientation' : plan.label !== 'Class' ? plan.label : turn?.board.title || 'Class'}</span>
+          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'Pehli class · Orientation' : plan.label !== 'Class' ? plan.label : turn?.board.title || 'Class'}</span>
           <span className="small muted">{child.name} · Class {child.cls} {turn?.phase && ' · '+turn.phase}</span>
         </div>
         <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
@@ -334,7 +351,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
       {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
-      {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">तुमने कहा: </span>{heard}</div>}
+      {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">Tumne kaha: </span>{heard}</div>}
       {(turn?.text || turn?.say) && (
         <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.text || turn.say}</div>
       )}
@@ -350,37 +367,37 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       {typing && (
         <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void step('reply', draft.trim()); setDraft(''); } }}>
           <label className="sr-only" htmlFor="ai-answer">Your answer</label>
-          <input id="ai-answer" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="यहाँ लिखो…" autoComplete="off"
+          <input id="ai-answer" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Yahan likho…" autoComplete="off"
             style={{ flex: 1, height: 48, borderRadius: 14, border: 0, padding: '0 14px', fontSize: 16, background: 'var(--chalk)', color: 'var(--green)' }} />
-          <button className="btn primary" style={{ width: 'auto', height: 48, padding: '0 18px', fontSize: 14 }} disabled={busy || !draft.trim()}>भेजो</button>
+          <button className="btn primary" style={{ width: 'auto', height: 48, padding: '0 18px', fontSize: 14 }} disabled={busy || !draft.trim()}>Bhejo</button>
         </form>
       )}
 
       <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
         <Icon name="camera" size={24} color="var(--orange-deep)" />
         <span className="col grow" style={{ gap: 2 }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>{hindi ? 'अपनी किताब खोलो, page मुझे दिखाओ' : 'Open your book and show me the page'}</span>
-          <span style={{ fontSize: 12, color: '#3D5C4F' }}>Tap to open the camera · सिर्फ़ किताब दिखाना</span>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{hindi ? 'Apni book kholo, page mujhe dikhao' : 'Open your book and show me the page'}</span>
+          <span style={{ fontSize: 12, color: '#3D5C4F' }}>Camera khulega · sirf book dikhana</span>
         </span>
         <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
           onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
             if (!f) return;
-            try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo नहीं खुल पाई, फिर से लो'); }
+            try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo nahi khul payi, phir se lo'); }
           }} />
       </label>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button style={chip} disabled={!turn} onClick={() => turn && sayText(turn.say, voiceLang)}>▶ फिर से सुनो</button>
-        <button style={chip} onClick={() => { stopVoice(); toast.show('Teacher रुक गईं'); }}>मैम, रुको</button>
-        <button style={chip} disabled={busy} onClick={() => step('reply', 'समझ नहीं आया, फिर से हिंदी में आसान करके समझाइए',undefined,true)}>फिर से हिंदी में</button>
+        <button style={chip} disabled={!turn} onClick={() => turn && sayText(turn.say, voiceLang)}>▶ Phir se suno</button>
+        <button style={chip} onClick={() => { stopVoice(); toast.show("Priya Ma'am ruk gayin"); }}>Ma'am, ruko</button>
+        <button style={chip} disabled={busy} onClick={() => step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye',undefined,true)}>Hindi mein samjhao</button>
         <button style={chip} onClick={() => setTyping(!typing)}>⌨ Type</button>
       </div>
 
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-        <button onClick={() => go('copy')} style={barBtn}><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Copy</button>
-        <button onClick={() => step('reply', 'मैं अटक गया हूँ, एक hint दीजिए',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
+        <button onClick={() => (turn ? setConfirmCopy(true) : go('copy'))} style={barBtn}><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Copy</button>
+        <button onClick={() => step('reply', 'Main atak gaya hoon, ek hint dijiye',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
         <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy}
           style={{ width: 72, height: 72, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -26 }}>
           <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
@@ -388,6 +405,16 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <span style={{ width: 56 }} />
         <button disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
+      {confirmCopy && (
+        <div role="dialog" aria-modal="true" aria-labelledby="copy-title" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setConfirmCopy(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', color: 'var(--green)', borderRadius: '24px 24px 0 0', padding: '20px 18px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span id="copy-title" className="display" style={{ fontSize: 19, fontWeight: 900 }}>Copy check karein?</span>
+            <span style={{ fontSize: 14, lineHeight: 1.5 }}>Class yahin ruk jayegi. Copy check ke baad "Class par wapas" dabao, wahi se shuru hogi.</span>
+            <button className="btn primary" autoFocus onClick={() => { setConfirmCopy(false); stopVoice(); rec.current?.abort(); classAway.label = plan.label; go('copy'); }}>Haan, copy dikhao</button>
+            <button className="btn chalk" onClick={() => setConfirmCopy(false)}>Class mein raho</button>
+          </div>
+        </div>
+      )}
       {confirmEnd && (() => {
         const m = Math.floor(secs / 60);
         const short = m < state.presentMinutes;

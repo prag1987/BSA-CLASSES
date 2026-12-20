@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Doodles, Header, Icon, useToast } from '../components';
 import { useActiveChild, useStore } from '../store';
 import { go } from '../router';
-import { checkCopy, nextClass, photoToBase64, type CopyResult } from '../engine';
+import { checkCopy, classAway, nextClass, photoToBase64, type CopyResult } from '../engine';
 
 const scoreColor = (r: number, hi = 0.8, mid = 0.6) => (r >= hi ? 'var(--ok-text)' : r >= mid ? 'var(--peach)' : 'var(--bad-text)');
 
@@ -33,9 +33,9 @@ function CopyCheckLive() {
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     const room = MAX_PAGES - pages.length;
-    if (room <= 0) { toast.show(`एक बार में ज़्यादा से ज़्यादा ${MAX_PAGES} pages`); return; }
+    if (room <= 0) { toast.show(`Ek baar mein zyada se zyada ${MAX_PAGES} pages`); return; }
     const list = Array.from(files).slice(0, room);
-    if (files.length > room) toast.show(`सिर्फ़ ${MAX_PAGES} pages तक, बाक़ी छोड़ दिए`);
+    if (files.length > room) toast.show(`Sirf ${MAX_PAGES} pages tak, baaki chhod diye`);
     setAdding(true);
     try {
       const made = await Promise.all(list.map(async (f, i) => ({ id: Date.now() + i, b64: await photoToBase64(f, 1280), url: URL.createObjectURL(f) })));
@@ -43,7 +43,7 @@ function CopyCheckLive() {
       setRes(null);
       setError('');
     } catch {
-      toast.show('Photo नहीं खुल पाई, फिर से लो');
+      toast.show('Photo nahi khul payi, phir se lo');
     } finally {
       setAdding(false);
     }
@@ -64,7 +64,7 @@ function CopyCheckLive() {
       const err = e as { code?: string; message?: string };
       const code = err.code ?? '';
       console.warn('checkCopy failed', code, err.message);
-      setError(code.includes('resource-exhausted') ? 'आज की limit पूरी हो गई' : code.includes('not-found') ? 'Copy check server पर अभी deploy नहीं हुआ है' : `Check नहीं हो पाया: ${err.message || code || 'photo नहीं पढ़ी जा सकी'} (${code || 'app'})`);
+      setError(code.includes('resource-exhausted') ? 'Aaj ki limit poori ho gayi' : code.includes('not-found') ? 'Copy check abhi chalu nahi hai. Mummy/Papa ko batao.' : `Check nahi ho paya: ${err.message || code || 'photo नहीं पढ़ी जा सकी'} (${code || 'app'})`);
     } finally {
       setBusy(false);
     }
@@ -75,7 +75,12 @@ function CopyCheckLive() {
 
   return (
     <div className="screen green" style={{ gap: 12 }}>
-      <Header back="home" title="Copy check" sub={`${child.name} · photo से homework जाँच`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
+      {classAway.label && (
+        <a href="#/classroom" onClick={() => { classAway.label = ''; classAway.back = true; }} className="row" style={{ gap: 10, padding: '10px 14px', borderRadius: 16, background: 'var(--orange)', color: 'var(--ink)', textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
+          <span aria-hidden="true">←</span><span className="grow">Class par wapas · {classAway.label}</span>
+        </a>
+      )}
+      <Header back={classAway.label ? 'classroom' : 'home'} title="Copy check" sub={`${child.name} · photo se homework check`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
 
       {!res && !!data?.homework.some(t=>t.status!=='complete') && (
         <section className="card chalk col" style={{ gap: 8, padding: 14 }}>
@@ -101,11 +106,11 @@ function CopyCheckLive() {
         <>
           <div className="row" style={{ gap: 8 }}>
             <label className="btn chalk" style={{ ...fileBtn, opacity: busy || adding || pages.length >= MAX_PAGES ? 0.6 : 1 }}>
-              <Icon name="camera" size={20} color="var(--orange-deep)" /> {pages.length ? 'अगला page' : 'Photo लो'}
+              <Icon name="camera" size={20} color="var(--orange-deep)" /> {pages.length ? 'Agla page' : 'Photo lo'}
               <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy || adding || pages.length >= MAX_PAGES} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
             </label>
             <label className="btn chalk" style={{ ...fileBtn, opacity: busy || adding || pages.length >= MAX_PAGES ? 0.6 : 1 }}>
-              <Icon name="book" size={20} color="var(--orange-deep)" /> Gallery से
+              <Icon name="book" size={20} color="var(--orange-deep)" /> Gallery se
               <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || adding || pages.length >= MAX_PAGES} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
             </label>
           </div>
@@ -117,7 +122,7 @@ function CopyCheckLive() {
                   <img src={p.url} alt={`Page ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{i + 1}</span>
                   {!busy && (
-                    <button type="button" aria-label={`Page ${i + 1} हटाओ`} onClick={() => remove(p.id)}
+                    <button type="button" aria-label={`Page ${i + 1} hatao`} onClick={() => remove(p.id)}
                       style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: '50%', border: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 16, lineHeight: '28px' }}>×</button>
                   )}
                 </div>
@@ -127,17 +132,17 @@ function CopyCheckLive() {
 
           {pages.length > 0 && (
             <button className="btn primary" disabled={busy || adding} onClick={check}>
-              {busy ? `Teacher ${pages.length} ${pages.length > 1 ? 'pages' : 'page'} देख रही हैं…` : `✓ Check करो · ${pages.length} ${pages.length > 1 ? 'pages' : 'page'}`}
+              {busy ? `Priya Ma'am ${pages.length} ${pages.length > 1 ? 'pages' : 'page'} dekh rahi hain…` : `✓ Check karo · ${pages.length} ${pages.length > 1 ? 'pages' : 'page'}`}
             </button>
           )}
-          {busy && pages.length > 3 && <span className="note">ज़्यादा pages हैं, 1–2 मिनट लग सकते हैं।</span>}
+          {busy && pages.length > 3 && <span className="note">Zyada pages hain, 1–2 minute lag sakte hain.</span>}
         </>
       )}
 
       {error && <div role="alert" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 14, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{error}</div>}
-      {!res && !busy && <span className="note">हर page की अलग photo लो, क्रम से (ज़्यादा से ज़्यादा {MAX_PAGES})। Copy सीधी रखो, अच्छी रोशनी में, पूरा page frame में। सिर्फ़ copy की photo, चेहरा नहीं। Photos save नहीं होतीं, सिर्फ़ नतीजा report में जाता है।</span>}
+      {!res && !busy && <span className="note">Har page ki alag photo lo, kram se (zyada se zyada {MAX_PAGES}). Copy seedhi rakho, achhi roshni mein, poora page frame mein. Sirf copy ki photo, chehra nahi. Photos save nahi hoti, sirf result report mein jata hai.</span>}
 
-      {res && !res.readable && <div className="card chalk">Photo साफ़ नहीं दिखी। Copy सीधी रखकर फिर से photo लो।</div>}
+      {res && !res.readable && <div className="card chalk">Photo saaf nahi dikhi. Copy seedhi rakhkar phir se photo lo.</div>}
       {res && res.readable && (
         <>
           {res.praise && <div className="card chalk" style={{ fontSize: 15, lineHeight: 1.45 }}>⭐ {res.praise}</div>}
@@ -150,11 +155,11 @@ function CopyCheckLive() {
                   <span className="row" style={{ gap: 10, width: '100%' }}>
                     <span className="display" style={{ fontWeight: 800, fontSize: 12, color: 'var(--chalk-muted)', whiteSpace: 'nowrap' }}>{res.pages > 1 && q.page ? `P${q.page} · ` : ''}Q{i + 1}</span>
                     <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{q.question}</span>
-                    <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.uncertain?'Retake photo':q.correct ? 'सही' : 'Not yet'}</span>
+                    <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.uncertain?'Retake photo':q.correct ? 'Sahi' : 'Not yet'}</span>
                   </span>
                   {on && (
                     <>
-                      <span style={{ fontSize: 13 }} className="muted">Copy में लिखा: <b style={{ color: 'var(--chalk)' }}>{q.childAnswer}</b></span>
+                      <span style={{ fontSize: 13 }} className="muted">Copy mein likha: <b style={{ color: 'var(--chalk)' }}>{q.childAnswer}</b></span>
                       {q.fix && <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--peach)' }}>{q.fix}</span>}
                     </>
                   )}
@@ -172,7 +177,7 @@ function CopyCheckLive() {
               }}>✏ Galat sawalon ki practice karo ({wrong.length})</button>
             ) : res.total > 0 ? <div className="card chalk" style={{ textAlign: 'center', fontWeight: 700 }}>🌟 Sab sahi! Bahut badhiya.</div> : null;
           })()}
-          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={restart}>नई copy check करो</button>
+          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={restart}>Nayi copy check karo</button>
         </>
       )}
       {toast.node}
