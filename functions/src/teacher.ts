@@ -88,6 +88,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
       selfSolved: { type: 'boolean', description: 'True only when the child just answered correctly without hints.' },
       activity: { type: 'string', enum: ['none', 'chat', 'quiz', 'game'], description: 'chat for friendly small talk turns, quiz/game during a quiz or game, else none.' },
       stars: { type: 'integer', description: 'Stars earned on this turn in a quiz or game (0–3), else 0.' },
+      showPage: { type: 'integer', description: 'Printed page number of the chapter to show on the board (its picture helps), else 0.' },
     },
     required: ['say', 'text', 'board', 'options','verdict','nextSubject','nextConcept','continuesQuestion'],
   },
@@ -246,7 +247,7 @@ ${TEACHER_VOICE}
 ${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${lesson ? `\nToday's lesson (chosen by the parent): ${lesson.subject} · ${lesson.book} · Chapter ${lesson.no}: ${lesson.title}.
 Teach THIS chapter, in order, from the chapter content below. Start with a 1-line warm-up linking it to the child's life, then go idea by idea, ask questions from the chapter's own exercises.
 Chapter content (from the book pages):
-${lesson.brief}` : subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
+${lesson.brief}${lesson.pages?.length ? `\nThe child can see the REAL book page on the board: set showPage to a printed page number (one of ${lesson.pages[0]}–${lesson.pages[lesson.pages.length - 1]}) when a picture, table or diagram on that page helps (coins, notes, shapes, clocks, maps, pictures to name). Then say "Board par book ka page dekho" and talk about what is on it. Not on every turn; 0 = no page.` : ''}` : subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
 ${orientation ? '' : modeRules(mode, focus, revisionSet)}
 ${orientation ? '' : specialRules(special, ctx.memory)}${sw ? `\nThe child just switched the class to: ${sw.label}. Say one short friendly line about the switch (link it to what you were doing if it fits), then start this new chapter from the beginning of the lesson plan.` : ''}
 ${past ? `What you know from earlier classes:\n${past}` : ''}
@@ -364,6 +365,7 @@ ${SAFETY}`;
     phase: phase.name,
     activity: ['chat', 'quiz', 'game'].includes(String((t as { activity?: string }).activity)) ? String((t as { activity?: string }).activity) : 'none',
     stars: Math.max(0, Math.min(3, Math.floor(Number((t as { stars?: number }).stars) || 0))),
+    showPage: lesson?.pages?.includes(Math.floor(Number((t as { showPage?: number }).showPage) || 0)) ? Math.floor(Number((t as { showPage?: number }).showPage)) : 0,
     selfSolved: managed ? attempt?.outcome === 'independent' : !!t.selfSolved,
     orientation,
   };
@@ -385,7 +387,7 @@ ${SAFETY}`;
 }
 
 type Mode = 'class' | 'practice' | 'test' | 'revision';
-type Lesson = { subject: string; book: string; no: number; title: string; brief: string; indexOnly?: boolean };
+type Lesson = { subject: string; book: string; no: number; title: string; brief: string; indexOnly?: boolean; pages?: number[] };
 const MODE_LABEL: Record<Mode, string> = { class: 'Class', practice: 'Practice', test: 'Weekly test', revision: 'Exam prep' };
 
 function modeRules(mode: Mode, focus: string[], revisionSet: Lesson[]) {
@@ -446,7 +448,8 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
   type Source = { path:string; type:string; start?:number; end?:number };
   const ch = chSnap.data() as {no:number;title:string;files?:Source[];brief?:string;briefKey?:string};
   const files=ch.files??[];
-  const base={subject:book.subject,book:book.title,no:ch.no,title:ch.title};
+  const pages=files.flatMap(f=>f.start&&f.end&&f.end-f.start<60?Array.from({length:f.end-f.start+1},(_,i)=>f.start!+i):[]);
+  const base={subject:book.subject,book:book.title,no:ch.no,title:ch.title,pages};
   if(!files.length || files.some(f=>!f.path.startsWith(`families/${uid}/books/${bookId}/${chapterId}/`)))
     throw new HttpsError('failed-precondition','Open Books and check the chapter files.');
   const key=(sources:Source[])=>JSON.stringify(sources.map(f=>[f.path,f.start,f.end]));

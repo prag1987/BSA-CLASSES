@@ -8,6 +8,7 @@ import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady, type ChapterDoc } from '../library';
 import { BriefProgress } from './BriefProgress';
+import { BookPage } from './BookPage';
 import { BookList } from './BookList';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
@@ -154,6 +155,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [label, setLabel] = useState(plan.label);
+  const [cur, setCur] = useState({ bookId: plan.bookId ?? '', chapterId: plan.chapterId ?? '' });
   useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
   const listenTimer = useRef<number | undefined>(undefined);
@@ -189,7 +191,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       if (!active.current || closing.current) return;
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
-      if (switchTo) setLabel(switchTo.label);
+      if (switchTo) { setLabel(switchTo.label); setCur({ bookId: switchTo.bookId, chapterId: switchTo.chapterId ?? '' }); }
       setTurn(t);
       if (t.stars) setStars((n) => n + (t.stars ?? 0));
       setHistory([...sent, { role: 'teacher', text: t.say }]);
@@ -344,6 +346,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         )}
       </div>
 
+      {!!turn?.showPage && cur.bookId && cur.chapterId && <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />}
       {turn?.activity && turn.activity !== 'none' && (
         <div className="row" style={{ gap: 8, alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: turn.activity === 'chat' ? '#3B6E57' : 'var(--orange)', color: turn.activity === 'chat' ? 'var(--chalk)' : 'var(--ink)', fontWeight: 800, fontSize: 14 }}>
           {turn.activity === 'quiz' ? '🎯 Quiz time!' : turn.activity === 'game' ? '🎲 Game time!' : '💬 Gup-shup'}
