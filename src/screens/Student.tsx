@@ -4,6 +4,7 @@ import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } 
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
 import { CLASS3_BOOKS } from '../data';
+import { HomeworkLink } from '../learning';
 import { AiClass } from './AiClass';
 
 export function Who() {
@@ -88,12 +89,13 @@ export function StudentHome() {
         </div>
         <a className="icon-btn" href="#/who" aria-label="Switch child"><Icon name="switch" /></a>
       </div>
+      {state.mode==='cloud' && <HomeworkLink key={child.id} id={child.id}/>}
       <a href="#/classroom" style={{ background: 'var(--orange)', borderRadius: 26, padding: 20, display: 'flex', alignItems: 'center', gap: 16, textDecoration: 'none', color: 'var(--ink)', boxShadow: '0 6px 0 var(--orange-deep)', position: 'relative', overflow: 'hidden' }}>
         <span aria-hidden="true" style={{ position: 'absolute', width: 160, height: 160, borderRadius: '50%', background: 'var(--orange-soft)', right: -40, top: -50 }} />
         <span className="col grow" style={{ gap: 6, position: 'relative' }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#3A1A0A' }}>Your tuition · {formatTime(timing.mins)} · {timing.len} min</span>
           <span className="display" style={{ fontSize: 24, fontWeight: 900, color: '#fff', textShadow: '2px 2px 0 var(--blue-deep)', lineHeight: 1.15 }}>{doneToday ? 'Class again' : 'Start class'}</span>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{doneToday ? 'Today’s class is done ✓ · extra class welcome' : 'Maths · Fractions (demo)'}</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>{doneToday ? 'Today’s class is done ✓ · extra class welcome' : 'Continue with your teacher'}</span>
         </span>
         <span style={{ width: 68, height: 68, borderRadius: '50%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', position: 'relative', animation: 'pulse 1.6s ease-out infinite' }}><Icon name="play" size={30} color="#fff" /></span>
       </a>

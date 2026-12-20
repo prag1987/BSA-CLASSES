@@ -1,3 +1,4 @@
+import { useLearning } from '../learning';
 import { useState } from 'react';
 import { Doodles, Header, Icon, useToast } from '../components';
 import { useActiveChild, useStore } from '../store';
@@ -8,7 +9,7 @@ const scoreColor = (r: number, hi = 0.8, mid = 0.6) => (r >= hi ? 'var(--ok-text
 
 export function CopyCheck() {
   const { state } = useStore();
-  return state.mode === 'cloud' ? <CopyCheckLive /> : <CopyCheckSample />;
+  return state.mode === 'cloud' ? <CopyCheckLive key={state.activeChildId} /> : <CopyCheckSample />;
 }
 
 // Real copy check: photos of the notebook (1–10 pages) → the AI reads and marks each question (no grades).
@@ -18,6 +19,8 @@ type Page = { id: number; b64: string; url: string };
 function CopyCheckLive() {
   const child = useActiveChild();
   const toast = useToast();
+  const {data} = useLearning(child?.id);
+  const [taskId,choose] = useState('');
   const [pages, setPages] = useState<Page[]>([]);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,7 +56,7 @@ function CopyCheckLive() {
     setRes(null);
     setError('');
     try {
-      const r = await checkCopy({ childId: child.id, images: pages.map((p) => p.b64) });
+      const r = await checkCopy({ taskId, childId: child.id, images: pages.map((p) => p.b64) });
       setRes(r);
       setOpen(r.items.findIndex((i) => !i.correct));
     } catch (e) {
@@ -66,13 +69,19 @@ function CopyCheckLive() {
     }
   };
 
-  const restart = () => { pages.forEach((p) => URL.revokeObjectURL(p.url)); setPages([]); setRes(null); setError(''); };
+  const restart = () => { choose(''); pages.forEach((p) => URL.revokeObjectURL(p.url)); setPages([]); setRes(null); setError(''); };
   const fileBtn = { fontFamily: 'var(--font)', fontSize: 14, cursor: 'pointer', height: 52, flex: 1 } as const;
 
   return (
     <div className="screen green" style={{ gap: 12 }}>
       <Header back="home" title="Copy check" sub={`${child.name} · photo से homework जाँच`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
 
+      {!res && data?.homework.some(t=>t.status!=='complete') && <label>Check homework
+        <select disabled={busy} style={{width:'100%',height:44}} value={taskId} onChange={e=>choose(e.target.value)}>
+          <option value="">Other / school copy</option>
+          {data.homework.filter(t=>t.status!=='complete').map(t=><option key={t.id} value={t.id}>{t.subject} · {t.prompt}</option>)}
+        </select>{data.homework.find(t=>t.id===taskId)?.prompt}</label>}
+      {res?.taskStatus && <p>{res.taskStatus==='complete'?'Homework complete':'Homework still open · check answers and show the full exercise'}</p>}
       {!res && (
         <>
           <div className="row" style={{ gap: 8 }}>
@@ -126,7 +135,7 @@ function CopyCheckLive() {
                   <span className="row" style={{ gap: 10, width: '100%' }}>
                     <span className="display" style={{ fontWeight: 800, fontSize: 12, color: 'var(--chalk-muted)', whiteSpace: 'nowrap' }}>{res.pages > 1 && q.page ? `P${q.page} · ` : ''}Q{i + 1}</span>
                     <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{q.question}</span>
-                    <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.correct ? 'सही' : 'Not yet'}</span>
+                    <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.uncertain?'Retake photo':q.correct ? 'सही' : 'Not yet'}</span>
                   </span>
                   {on && (
                     <>

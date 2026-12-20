@@ -1,3 +1,4 @@
+import { AcademicReport } from '../learning';
 import { LibraryLive } from './LibraryLive';
 import { enablePush } from '../notify';
 import { useState } from 'react';
@@ -261,61 +262,12 @@ export function ReportCard() {
     if (s === 'missed') missed++;
   }
   const attendance = taken + missed ? Math.round((taken / (taken + missed)) * 100) : 100;
-  const raw: [string, number[]][] = [['Maths', [6, 7, 7, 8]], ['English', [7, 6, 8, 7]], ['हिंदी', [8, 9, 8, 9]], ['Science', [5, 6, 5, 6]], ['ICT', [9, 8, 10, 10]]];
-  const testsAvg = raw.reduce((a, [, w]) => a + w.reduce((x, y) => x + y, 0) / w.length, 0) / raw.length / 10;
-  // Score formula agreed with the parent: tests 50%, homework 25%, self-solved 15%, attendance 10%.
-  const score = Math.round(testsAvg * 50 + 0.8 * 25 + 0.64 * 15 + (attendance / 100) * 10);
-  const c = (v: number) => (v >= 8 ? 'var(--ok-text)' : v >= 6.5 ? 'var(--peach)' : 'var(--bad-text)');
-  return (
-    <div className="screen navy" style={{ gap: 12 }}>
-      <ParentHeader title="Report card" current="report" />
-      <ChildChips value={id} onChange={setId} />
-      <div className="card hot row" style={{ gap: 14, padding: '14px 16px' }}>
-        <div style={{ width: 86, height: 86, borderRadius: '50%', background: `conic-gradient(var(--ink) 0 ${score * 3.6}deg, #FF9B6B ${score * 3.6}deg 360deg)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-          <div style={{ width: 66, height: 66, borderRadius: '50%', background: 'var(--orange)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
-            <span className="display" style={{ fontWeight: 900, fontSize: 24, color: '#fff', textShadow: '1px 1px 0 var(--blue-deep)' }}>{score}</span>
-            <span style={{ fontSize: 10, fontWeight: 700 }}>/ 100</span>
-          </div>
-        </div>
-        <div className="col" style={{ gap: 4 }}>
-          <span className="display" style={{ fontSize: 15, fontWeight: 800 }}>Total academic score</span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#3A1A0A', lineHeight: 1.4 }}>Weekly tests 50% · homework 25% · self-solved work 15% · attendance 10%</span>
-        </div>
-      </div>
-      <div className="grid3" style={{ gap: 8 }}>
-        <div className="card col" style={{ gap: 2, padding: '9px 10px' }}><span className="display" style={{ fontWeight: 900, fontSize: 18, color: 'var(--ok-text)' }}>{attendance}%</span><span className="small muted">Attendance (real)</span></div>
-        <div className="card col" style={{ gap: 2, padding: '9px 10px' }}><span className="display" style={{ fontWeight: 900, fontSize: 18, color: 'var(--peach)' }}>64%</span><span className="small muted">Solved alone</span></div>
-        <div className="card col" style={{ gap: 2, padding: '9px 10px' }}><span className="display" style={{ fontWeight: 900, fontSize: 18 }}>{taken}</span><span className="small muted">Classes this month</span></div>
-      </div>
-      <div className="card col" style={{ gap: 4, padding: '12px 14px' }}>
-        <div className="row small muted" style={{ justifyContent: 'space-between', fontWeight: 700, fontSize: 11 }}><span>Subject · weekly tests (sample)</span><span>Avg</span></div>
-        {raw.map(([n, ws]) => {
-          const avg = ws.reduce((a, b) => a + b, 0) / ws.length;
-          const badge = badgeFor(avg);
-          return (
-            <div key={n} className="row" style={{ gap: 10, height: 34 }}>
-              <span style={{ width: 72, fontSize: 13, fontWeight: 600 }}>{n}</span>
-              <span className="grow" role="img" aria-label={`${n} last 4 weeks: ${ws.join(', ')} out of 10`} style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 24 }}>
-                {ws.map((v, i) => <span key={i} style={{ width: 14, borderRadius: 3, height: v * 2.4, background: c(v) }} />)}
-              </span>
-              <span className="row" style={{ gap: 4, flex: 'none' }}><Medal color={badge.color} size={18} /><span style={{ fontSize: 11, fontWeight: 700, color: badge.color, width: 70 }}>{badge.name}</span></span>
-              <span className="display" style={{ width: 36, textAlign: 'right', fontWeight: 800, fontSize: 13 }}>{avg.toFixed(1)}</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="card col" style={{ gap: 6, padding: '12px 14px' }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: '#FF8A57' }}>Needs help (sample)</span>
-        <span style={{ fontSize: 13, lineHeight: 1.45 }}>Writing fractions (top and bottom numbers swap). One Science chapter not revised.</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ok-text)', marginTop: 2 }}>Next week’s plan</span>
-        <span style={{ fontSize: 13, lineHeight: 1.45 }}>Fractions practice daily · Science recap before the Thursday test.</span>
-      </div>
-      <div className="row spacer" style={{ gap: 10 }}>
-        <div className="card col" style={{ flex: 1, gap: 0, padding: '8px 12px' }}><span className="small muted">AI cost this month</span><span className="display" style={{ fontWeight: 800, fontSize: 15 }}>₹0 <span className="small muted" style={{ fontFamily: 'var(--font)' }}>of ₹1,000</span></span></div>
-        <button className="btn blue" style={{ flex: 1.3, height: 54, fontFamily: 'var(--font)', fontSize: 13, boxShadow: '0 4px 0 var(--orange)' }} onClick={() => alert('Note for teacher: coming in the working app')}>Note for teacher</button>
-      </div>
-    </div>
-  );
+  return <div className="screen navy" style={{gap:12,overflowY:'auto'}}>
+    <ParentHeader title="Report card" current="report" />
+    <ChildChips value={id} onChange={setId} />
+    <span>Attendance this month · {taken+missed ? attendance+'% ('+taken+' of '+(taken+missed)+' days)' : 'No scheduled days yet'}</span>
+    {state.mode==='cloud'?<AcademicReport id={child.id} key={child.id}/>:<p>Sign in to see learning records.</p>}
+  </div>;
 }
 
 export function BookLibrary() {
@@ -324,72 +276,6 @@ export function BookLibrary() {
 }
 
 function BookLibrarySample() {
-  const { state } = useStore();
-  const toast = useToast();
-  const [school, setSchool] = useState(0);
-  const [status, setStatus] = useState<string[]>(CLASS3_BOOKS.map(() => 'none'));
-  const has = school === 0;
-  const sharedWith = state.children.filter((c) => c.cls === 3 && c.school.toLowerCase().includes(SCHOOLS[school].split(' ')[0].toLowerCase())).map((c) => c.name);
-  const look: Record<string, [string, string, string]> = {
-    read: ['Read · ready', 'var(--ok-text)', '#2E377A'],
-    reading: ['Reading…', '#C9CDF2', '#2E377A'],
-    none: ['Not uploaded', 'var(--muted-2)', 'var(--orange)'],
-  };
-  const upload = (i: number) => {
-    setStatus((s) => s.map((x, j) => (j === i ? 'reading' : x)));
-    setTimeout(() => setStatus((s) => s.map((x, j) => (j === i ? 'read' : x))), 1500);
-  };
-  return (
-    <div className="screen navy" style={{ gap: 12 }}>
-      <ParentHeader title="Book library" current="library" />
-      <span className="small muted" style={{ marginTop: -6 }}>Upload once · every child in the same school, class and session gets it</span>
-      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr 1fr', gap: 8 }}>
-        {[
-          { l: 'School', v: SCHOOLS[school], on: () => setSchool((school + 1) % SCHOOLS.length) },
-          { l: 'Class', v: '3', on: () => toast.show('Prototype: only Class 3 for now') },
-          { l: 'Session', v: '2026–27', on: () => {} },
-        ].map((p) => (
-          <button key={p.l} onClick={p.on} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--navy-card)', boxShadow: 'inset 0 0 0 2px var(--navy-line)', color: '#fff', textAlign: 'left', padding: '0 10px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#FF8A57', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{p.l}</span>
-            <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.v}</span>
-          </button>
-        ))}
-      </div>
-      <div className="card hot row" style={{ gap: 12, padding: '12px 14px', boxShadow: 'none' }}>
-        <span className="display" style={{ fontWeight: 900, fontSize: 26, color: '#fff', textShadow: '2px 2px 0 var(--blue-deep)' }}>{has ? status.filter((s) => s === 'read').length : 0}/10</span>
-        <span className="col" style={{ gap: 2 }}>
-          <span style={{ fontSize: 14, fontWeight: 800 }}>books ready for the teacher</span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#3A1A0A' }}>Shared with: {sharedWith.length ? sharedWith.join(', ') : 'no child yet'}</span>
-        </span>
-      </div>
-      {!has ? (
-        <div className="card col" style={{ gap: 10, padding: 18, alignItems: 'flex-start' }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>This school’s Class 3 book list isn’t added yet</span>
-          <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Upload the school’s book-list PDF first. Then each book appears here to scan and upload.</span>
-          <label className="btn primary" style={{ height: 46, width: 'auto', fontFamily: 'var(--font)', fontSize: 14, cursor: 'pointer' }}>
-            Upload book list PDF<input type="file" accept="application/pdf" className="sr-only" onChange={() => toast.show('Prototype: list reading comes in the working app')} />
-          </label>
-        </div>
-      ) : (
-        <>
-          <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontSize: 13, fontWeight: 700 }}>Class 3 book list · 2026–27</span><span className="note">Tap ↑ to upload a scanned PDF</span></div>
-          <div className="col" style={{ gap: 6 }}>
-            {CLASS3_BOOKS.map((b, i) => (
-              <div key={b.title} className="row" style={{ height: 44, borderRadius: 12, background: 'var(--navy-card)', gap: 10, padding: '0 6px 0 10px' }}>
-                <span style={{ fontSize: 10, fontWeight: 800, width: 52, flex: 'none' }} className="muted">{b.subject}</span>
-                <span className="grow" style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.title}</span>
-                <span className="pill" style={{ fontSize: 10, background: look[status[i]][1] }}>{look[status[i]][0]}</span>
-                <label aria-label={`Upload PDF for ${b.title}`} style={{ width: 32, height: 32, borderRadius: 10, background: look[status[i]][2], display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', cursor: 'pointer' }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-                  <input type="file" accept="application/pdf" className="sr-only" onChange={() => upload(i)} />
-                </label>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      <span className="note spacer">Family use only: scans stay inside your family account and are never shared with other families. Prototype: files are not stored yet.</span>
-      {toast.node}
-    </div>
-  );
+  return <div className="screen navy"><ParentHeader title="Book library" current="library"/>
+    <p role="alert">Offline demo · upload unavailable. Open the cloud app and sign in to save books.</p></div>;
 }

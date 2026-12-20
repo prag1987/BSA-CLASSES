@@ -1,12 +1,14 @@
 // Book library (cloud mode): pick a child → their class's books → upload any chapter (photos page by page, or a PDF).
+import type { UploadTask } from 'firebase/storage';
 import { useEffect, useState } from 'react';
 import { ChildChips, Icon, useToast } from '../components';
 import { useStore } from '../store';
 import { CLASS3_BOOKS } from '../data';
-import { addBooks, addChapter, deleteChapter, fileUrl, useBooks, useChapters, type BookDoc, type ChapterDoc } from '../library';
+import { gaps, mergePages } from '../bookPages';
+import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, useBooks, useChapters, type BookDoc, type ChapterDoc } from '../library';
 
 const MAX_FILES = 30;
-const MAX_PDF_MB = 25;
+const MAX_PDF_MB = 22;
 const box = { width: '100%', height: 48, borderRadius: 14, border: '1px solid rgba(255,255,255,0.25)', padding: '0 14px', fontSize: 16, background: 'rgba(255,255,255,0.08)', color: 'inherit' } as const;
 
 export function LibraryLive({ header }: { header: React.ReactNode }) {
@@ -27,7 +29,7 @@ export function LibraryLive({ header }: { header: React.ReactNode }) {
       ) : book ? (
         <BookView book={book} onBack={() => setBookId(null)} />
       ) : (
-        <BookList cls={child.cls} books={books} onOpen={setBookId} />
+        books===undefined ? <p role="alert">Books could not load. Check network and sign-in.</p> : <BookList cls={child.cls} books={books} onOpen={setBookId} />
       )}
       <span className="note spacer">Family use only: किताबों के scans सिर्फ़ आपके family account में रहते हैं, किसी और family के साथ share नहीं होते।</span>
     </div>
@@ -103,7 +105,7 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const nextNo = (chapters ?? []).reduce((m, c) => Math.max(m, c.no), 0) + 1;
+  const nextNo = 0;
 
   return (
     <>
@@ -116,16 +118,16 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
       </div>
 
       {!adding && <button className="btn primary" style={{ height: 48 }} onClick={() => setAdding(true)}>+ Chapter upload करो</button>}
-      {adding && <ChapterForm bookId={book.id} defaultNo={nextNo} onDone={(msg) => { setAdding(false); if (msg) toast.show(msg); }} />}
+      {adding && <ChapterForm chapters={chapters??[]} bookId={book.id} defaultNo={nextNo} onDone={(msg) => { setAdding(false); if (msg) toast.show(msg); }} />}
 
-      {chapters === null ? (
+      {chapters === undefined ? <p role="alert">Cannot read saved chapters. Check sign-in and connection.</p> : chapters === null ? (
         <span className="muted">Loading…</span>
       ) : chapters.length === 0 && !adding ? (
         <span className="muted" style={{ fontSize: 13 }}>अभी कोई chapter upload नहीं हुआ। किसी भी chapter से शुरू कर सकते हो, क्रम ज़रूरी नहीं।</span>
       ) : (
         <div className="col" style={{ gap: 6 }}>
           {chapters.map((c) => (
-            <ChapterRow key={c.id} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />
+            <ChapterRow key={c.id+c.files.map(f=>f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />
           ))}
         </div>
       )}
@@ -134,10 +136,16 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
   );
 }
 
-function ChapterForm({ bookId, defaultNo, onDone }: { bookId: string; defaultNo: number; onDone: (msg?: string) => void }) {
-  const [no, setNo] = useState(String(defaultNo));
+function ChapterForm({ bookId, defaultNo, onDone,chapters }: { chapters:ChapterDoc[]; bookId: string; defaultNo: number; onDone: (msg?: string) => void }) {
+  const [no, setNo] = useState(defaultNo?String(defaultNo):'');
   const [title, setTitle] = useState('');
+  const [ranges,setRanges]=useState<{start:number;end:number}[]>([]);
+  const [scanning,scan]=useState(false);
+  const [notice,notify]=useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [dragging,drag]=useState(false);
+  const [transfer,setTransfer]=useState<UploadTask|null>(null);
+  const [paused,pause]=useState(false);
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
 
@@ -147,23 +155,60 @@ function ChapterForm({ bookId, defaultNo, onDone }: { bookId: string; defaultNo:
     const big = ok.find((f) => f.type === 'application/pdf' && f.size > MAX_PDF_MB * 1024 * 1024);
     if (big) { setError(`${big.name} ${MAX_PDF_MB} MB से बड़ी है। छोटी PDF या photos भेजो।`); return; }
     setError('');
-    setFiles((f) => [...f, ...ok].slice(0, MAX_FILES));
+    if(files.length+ok.length>MAX_FILES){setError('Maximum 30 files. No files added.');return;}
+    if(!ok.length){setError('Select an image or PDF.');return;}
+    setFiles(f=>[...f,...ok]);
+    setRanges(r=>[...r,...ok.map(()=>({start:0,end:0}))]);
   };
 
+  const read=async()=>{
+    scan(true); setError(''); notify('');
+    const result=[...ranges], notes:string[]=[];
+    const chaptersFound=new Set<number>();
+    for (const [i,file] of files.entries()){
+      try{
+        const r=await previewLabels(file);
+        if(r.chapter) chaptersFound.add(r.chapter);
+        if(r.mixed){notes.push(file.name+' · split different chapters before saving');continue;}
+        if(r.start && (r.count===1||r.end-r.start+1===r.count)){
+          result[i]={start:r.start,end:r.count===1?r.start:r.end};
+        } else notes.push(file.name+' · confirm page numbers manually');
+        if(!title && r.title && i===0) setTitle(r.title);
+      }catch{notes.push(file.name+' · could not detect. Enter numbers manually.');}
+    }
+    if(!no && chaptersFound.size===1)setNo(String([...chaptersFound][0]));
+    if(chaptersFound.size)notes.push('Detected chapter(s): '+[...chaptersFound].join(', ')+'. Check Chapter no. above.');
+    setRanges(result); notify(notes.join(' ')||'Check page numbers before saving.');scan(false);
+  };
+  const existing=chapters.find(c=>c.no===Number(no));
+  let warning='';
+  let missing:string[]=[];
+  try{
+    const combined=mergePages(existing?.files??[],ranges.map((r,i)=>({...r,path:'new'+i,type:'image',name:''})));
+    missing=gaps(combined);
+  }catch(e){warning=(e as Error).message;}
   const save = async () => {
     const n = parseInt(no, 10);
-    if (!n || n < 1 || !files.length) return;
+    if (!n || n < 1 || !files.length || warning) return;
+    pause(false); setProgress([0,1]);
     setError('');
     try {
-      await addChapter(bookId, n, title.trim() || `Chapter ${n}`, files, (d, t) => setProgress([d, t]));
+      await addChapter(bookId, n, title.trim(), files, ranges, (d, t) => setProgress([d, t]),setTransfer);
       onDone(`Chapter ${n} upload हो गया ✓`);
     } catch (e) {
       setProgress(null);
-      setError(`Upload नहीं हो पाया: ${(e as { code?: string; message?: string }).code ?? (e as Error).message}. Internet देखो और फिर try करो।`);
+      setError(`Save failed: ${(e as { code?: string; message?: string }).code ?? (e as Error).message}. Files selected हैं, फिर कोशिश करें।`);
     }
   };
 
-  const busy = progress !== null;
+  const busy = progress !== null || scanning;
+  const percent=progress?Math.floor(100*progress[0]/Math.max(progress[1],1)):0;
+  useEffect(()=>{
+    if(!busy)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[busy]);
   const pick = { fontFamily: 'var(--font)', fontSize: 14, cursor: 'pointer', height: 50, flex: 1 } as const;
   return (
     <div className="card col" style={{ gap: 10, padding: 14 }}>
@@ -178,6 +223,23 @@ function ChapterForm({ bookId, defaultNo, onDone }: { bookId: string; defaultNo:
         </div>
       </div>
 
+      <label style={{border:'2px dashed '+(dragging?'#ffac56':'#8797ee'),borderRadius:20,
+        textAlign:'center',padding:18,cursor:busy?'wait':'pointer',background:dragging?'#3c4788':'#202965',display:'grid',gap:6}}
+        onDragOver={e=>{e.preventDefault();if(!busy)drag(true);}} onDragLeave={()=>drag(false)}
+        onDrop={e=>{e.preventDefault();drag(false);if(!busy)add(e.dataTransfer.files);}}>
+        <span style={{fontSize:28,color:'#ffae64'}}>⊕</span>
+        <b>Drop PDFs & photos here</b><span>or tap to choose files</span>
+        <small>PDF up to 22 MB · {files.length} files · {(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(1)} MB</small>
+        <input className="sr-only" type="file" multiple accept="image/*,application/pdf" disabled={busy} onChange={e=>{add(e.target.files);e.target.value='';}}/>
+      </label>
+      {progress && <div className="col" style={{gap:6}}>
+        <progress style={{width:'100%'}} value={percent} max={100}/>
+        <span role="status">{paused?'Paused':percent===100?'Verifying cloud save…':percent+'% uploaded'}</span>
+        {transfer && <div className="row" style={{gap:10}}>
+          <button className="btn chalk" onClick={()=>{if(paused?transfer.resume():transfer.pause())pause(!paused);}}>{paused?'Resume':'Pause'}</button>
+          <button className="btn chalk" onClick={()=>transfer.cancel()}>Stop upload</button>
+        </div>}
+      </div>}
       <div className="row" style={{ gap: 8 }}>
         <label className="btn chalk" style={{ ...pick, opacity: busy ? 0.6 : 1 }}>
           <Icon name="camera" size={20} color="var(--orange-deep)" /> {files.length ? 'अगला page' : 'Photo लो'}
@@ -191,25 +253,34 @@ function ChapterForm({ bookId, defaultNo, onDone }: { bookId: string; defaultNo:
 
       {files.length > 0 && (
         <div className="col" style={{ gap: 4 }}>
+          <button className="btn chalk" disabled={busy} onClick={read}>{scanning?'Reading…':'Read printed pages with AI'}</button>
+          <small>One chapter per upload. Check printed page numbers, not PDF index. For PDF enter first and last. AI checks outer pages only.</small>
+          {notice && <span role="status">{notice}</span>}
+          {existing && <small>Adding pages to Ch {existing.no} · {existing.title}</small>}
           {files.map((f, i) => (
             <div key={i} className="row" style={{ gap: 8, fontSize: 13, background: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: '6px 10px' }}>
               <span className="muted" style={{ width: 22 }}>{i + 1}</span>
               <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.type === 'application/pdf' ? '📄 ' : '🖼 '}{f.name}</span>
-              {!busy && <button aria-label={`${f.name} हटाओ`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} style={{ border: 0, background: 'transparent', color: '#fff', fontSize: 18, width: 32, height: 32 }}>×</button>}
+              <input aria-label={'First page '+(i+1)} placeholder="From" style={{width:52,height:36}} type="number" min="1" disabled={busy} value={ranges[i]?.start||''} onChange={e=>{const start=+e.target.value;setRanges(rs=>rs.map((r,j)=>j===i?{start,end:f.type==='application/pdf'?r.end:start}:r));}}/>
+              {f.type==='application/pdf'&&<input aria-label={'Last page '+(i+1)} placeholder="To" style={{width:52,height:36}} type="number" min="1" disabled={busy} value={ranges[i]?.end||''} onChange={e=>{const end=+e.target.value;setRanges(rs=>rs.map((r,j)=>j===i?{...r,end}:r));}}/>}
+              {!busy && <button aria-label={`${f.name} हटाओ`} onClick={() => {setFiles(x=>x.filter((_,j)=>j!==i));setRanges(x=>x.filter((_,j)=>j!==i));}} style={{ border: 0, background: 'transparent', color: '#fff', fontSize: 18, width: 32, height: 32 }}>×</button>}
             </div>
           ))}
         </div>
       )}
 
+      {warning && <small role="alert">{warning}</small>}
+      {!!missing.length && <small>Missing pages: {missing.join(', ')} · Add now or later.</small>}
+      {!!files.length&&!warning&&<small>Save order: {[...ranges].sort((a,b)=>a.start-b.start).map(r=>r.start===r.end?r.start:r.start+'–'+r.end).join(', ')}</small>}
       {error && <div role="alert" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 12, padding: '8px 10px', fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere' }}>{error}</div>}
 
       <div className="row" style={{ gap: 8 }}>
         <button className="btn" style={{ height: 46, flex: 1, background: 'transparent', color: '#fff', boxShadow: 'inset 0 0 0 2px var(--navy-line)' }} disabled={busy} onClick={() => onDone()}>Cancel</button>
-        <button className="btn primary" style={{ height: 46, flex: 2 }} disabled={busy || !files.length || !parseInt(no, 10)} onClick={save}>
-          {busy ? `Upload… ${progress![0]}/${progress![1]}` : `Upload करो · ${files.length} ${files.length === 1 ? 'file' : 'files'}`}
+        <button className="btn primary" style={{ height: 46, flex: 2 }} disabled={busy || !!warning || !files.length || !parseInt(no, 10)} onClick={save}>
+          {scanning ? 'Reading…' : busy ? 'Saving…' : `Upload करो · ${files.length} ${files.length === 1 ? 'file' : 'files'}`}
         </button>
       </div>
-      <span className="note">हर page की photo क्रम से लो, या पूरा chapter एक PDF में। ज़्यादा से ज़्यादा {MAX_FILES} files।</span>
+      <span className="note">किसी भी क्रम में pages जोड़ें। एक बार में एक chapter रखें। ज़्यादा से ज़्यादा {MAX_FILES} files।</span>
     </div>
   );
 }
@@ -232,11 +303,12 @@ function ChapterRow({ bookId, ch, open, onToggle }: { bookId: string; ch: Chapte
       </button>
       {open && (
         <div className="col" style={{ gap: 8, padding: '0 12px 12px' }}>
+          <small>Pages: {ch.files.map(f=>f.start?(f.start===f.end?f.start:f.start+'–'+f.end):'unknown').join(', ')} {gaps(ch.files).length?' · Missing '+gaps(ch.files).join(', '):''}</small>
           {!urls ? <span className="small muted">Loading…</span> : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
               {ch.files.map((f, i) => (
                 <a key={f.path} href={urls[i] || undefined} target="_blank" rel="noreferrer" style={{ aspectRatio: '3 / 4', borderRadius: 8, overflow: 'hidden', background: '#2E377A', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, textDecoration: 'none' }}>
-                  {f.type === 'image' && urls[i] ? <img src={urls[i]} alt={`Page ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>📄 PDF</span>}
+                  {!urls[i]?<span>File unavailable</span>:f.type === 'image' ? <img src={urls[i]} alt={`Page ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span>📄 PDF {f.start}–{f.end}</span>}
                 </a>
               ))}
             </div>

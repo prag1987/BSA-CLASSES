@@ -1,6 +1,6 @@
 // Client side of the teaching engine (server functions "teach" and "checkCopy").
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { doc, getDocFromServer, collection, getDocs, limit, query, where } from 'firebase/firestore';
 import { cloud } from './store';
 
 /** Has this child had any AI class yet? (No → the first class is the orientation.) */
@@ -12,11 +12,11 @@ export async function hasLessons(childId: string) {
 }
 
 export type Turn = { role: 'teacher' | 'child'; text: string };
-export type TeacherTurn = { say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
+export type TeacherTurn = { phase?:string; revision: number; say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
 export type CopyResult = {
-  pages: number;
+  taskStatus?:string; pages: number;
   subject: string; readable: boolean; praise: string; neatness: string; correct: number; total: number;
-  items: { page?: number; question: string; childAnswer: string; correct: boolean; fix: string }[];
+  items: { uncertain?:boolean; page?: number; question: string; childAnswer: string; correct: boolean; fix: string }[];
 };
 
 export const engineAvailable = () => !!cloud?.auth.currentUser;
@@ -26,15 +26,29 @@ function fn<I, O>(name: string) {
   return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 310000 });
 }
 
-export async function teacherTurn(input: { action: 'start' | 'reply'; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
+export type SavedClass = {
+  childId:string; sessionId:string; revision:number; label:string; bookId:string; chapterId:string;
+  turn:TeacherTurn; history:Turn[]; seconds:number;
+};
+export async function recoverClass(childId:string) {
+  const uid = cloud?.auth.currentUser?.uid;
+  if (!uid || !cloud) throw new Error('Sign in');
+  const snap = await getDocFromServer(doc(cloud.db,'families',uid,'activeClasses',childId));
+  if (!snap.exists()) return null;
+  const saved = snap.data() as SavedClass;
+  if (saved.childId !== childId) throw new Error('Wrong student');
+  return saved;
+}
+
+export async function teacherTurn(input: { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input, TeacherTurn>('teach')(input)).data;
 }
 
-export async function endClass(input: { sessionId: string; childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
+export async function endClass(input: { revision:number; seconds:number; protocol:2; sessionId: string; childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string; summaryStatus: string }>('teach')({ ...input, action: 'end' })).data;
 }
 
-export async function checkCopy(input: { childId: string; images: string[] }) {
+export async function checkCopy(input: { taskId?:string; childId: string; images: string[] }) {
   return (await fn<typeof input, CopyResult>('checkCopy')(input)).data;
 }
 

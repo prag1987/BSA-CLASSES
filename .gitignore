@@ -3,3 +3,6 @@ dist
 .DS_Store
 *.local
 .env*
+
+/tests/bookPages.cjs
+*-debug.log

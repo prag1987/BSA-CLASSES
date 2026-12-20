@@ -1,4 +1,6 @@
 // A bounded teaching snapshot, derived only from this child's server-written lessons.
+import { emptyProgress, type Progress } from './pedagogy';
+import { finishCheckpoint } from './checkpoint';
 import type { DocumentReference } from 'firebase-admin/firestore';
 
 type Entry = { topic: string; summary: string; nextStep: string };
@@ -66,7 +68,7 @@ export function teacherNotes(m: Memory) {
 
 export async function commitLesson(family: DocumentReference, initial: Memory,
   lesson: Record<string, unknown> & { childId: string; minutes: number; endedAt: unknown; summaryStatus: string },
-  sessionId?: string) {
+  sessionId?: string, revision?: number) {
   const childId = lesson.childId;
   const ref = memoryRef(family, childId);
   const lessons = family.collection('lessons');
@@ -87,6 +89,16 @@ export async function commitLesson(family: DocumentReference, initial: Memory,
     const current = await tx.get(ref);
     const base = current.exists ? current.data() as Memory : initial;
     const next = advance(base, lesson);
+    const homework = short(lesson.homework,300);
+    const progressRef = family.collection('progress').doc(childId);
+    const progress = homework ? (await tx.get(progressRef)).data() as Progress | undefined ?? emptyProgress() : null;
+    if (sessionId && revision !== undefined) await finishCheckpoint(tx, family, childId, {sessionId, revision});
+    if (progress) {
+      const task = {id:target.id, subject:short(lesson.subject || lesson.topic,40), prompt:homework, status:'pending', feedback:''};
+      const pending=progress.homework.filter(t=>t.status!=='complete');
+      const done=progress.homework.filter(t=>t.status==='complete').slice(0,50);
+      tx.set(progressRef,{...progress,homework:[task,...pending,...done]});
+    }
     tx.create(target, lesson);
     if (sessionId) tx.create(family.collection('sessions').doc(sessionId),
       { childId, date, minutes: lesson.minutes, endedAt: lesson.endedAt });
