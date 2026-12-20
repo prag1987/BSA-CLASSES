@@ -5,15 +5,16 @@ import { cloud } from './store';
 export type Turn = { role: 'teacher' | 'child'; text: string };
 export type TeacherTurn = { say: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
 export type CopyResult = {
+  pages: number;
   subject: string; readable: boolean; praise: string; neatness: string; correct: number; total: number;
-  items: { question: string; childAnswer: string; correct: boolean; fix: string }[];
+  items: { page?: number; question: string; childAnswer: string; correct: boolean; fix: string }[];
 };
 
 export const engineAvailable = () => !!cloud?.auth.currentUser;
 
 function fn<I, O>(name: string) {
   if (!cloud) throw new Error('prototype');
-  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 130000 });
+  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: name === 'checkCopy' ? 310000 : 130000 });
 }
 
 export async function teacherTurn(input: { action: 'start' | 'reply'; childId: string; history: Turn[]; message?: string; image?: string; subject?: string }) {
@@ -24,7 +25,7 @@ export async function endClass(input: { childId: string; history: Turn[]; minute
   return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string }>('teach')({ ...input, action: 'end' })).data;
 }
 
-export async function checkCopy(input: { childId: string; image: string }) {
+export async function checkCopy(input: { childId: string; images: string[] }) {
   return (await fn<typeof input, CopyResult>('checkCopy')(input)).data;
 }
 

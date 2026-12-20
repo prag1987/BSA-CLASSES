@@ -26,6 +26,7 @@ function toolInput(res: Anthropic.Message): Record<string, unknown> {
 }
 const DAILY_TURNS = 300; // per family per day, a cost guard
 const MAX_IMAGE_B64 = 2_800_000; // ~2 MB photo
+const MAX_PAGES = 10; // copy-check pages per request
 
 type Turn = { role: 'teacher' | 'child'; text: string };
 type Board = { title: string; lines: string[] };
@@ -285,21 +286,25 @@ function mergeSameRole(acc: Anthropic.MessageParam[], m: Anthropic.MessageParam)
 }
 
 // Copy check: read a photo of the child's notebook and give kind, specific feedback.
-export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '512MiB', maxInstances: 3 }, (req) => explain(copyCheck(req)));
+export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '1GiB', maxInstances: 3 }, (req) => explain(copyCheck(req)));
 
 async function copyCheck(req: CallableRequest) {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
   const childId = typeof req.data?.childId === 'string' ? req.data.childId : '';
-  const image = readImage(req.data?.image);
-  if (!childId || !image) throw new HttpsError('invalid-argument', 'Child and photo needed.');
+  // One or more pages (a chapter's homework can run to 10 pages).
+  const raw: unknown[] = Array.isArray(req.data?.images) ? req.data.images : [req.data?.image];
+  const images = raw.map(readImage).filter((x): x is string => !!x);
+  if (!childId || !images.length) throw new HttpsError('invalid-argument', 'Child and photo needed.');
+  if (images.length > MAX_PAGES) throw new HttpsError('invalid-argument', `एक बार में ज़्यादा से ज़्यादा ${MAX_PAGES} pages`);
+  if (images.reduce((n, b) => n + b.length, 0) > 9_000_000) throw new HttpsError('invalid-argument', 'Photos बहुत बड़ी हैं, कम pages भेजो');
   await countTurn(uid);
   const ctx = await loadContext(uid, childId);
 
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
   const res = await ask(() => client.messages.create({
     model: MODEL_VISION,
-    max_tokens: 4000,
+    max_tokens: Math.min(16000, 3000 + images.length * 1500),
     system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang)}
 Be kind and specific. Mark each question you can read. If the photo is unclear, say so instead of guessing. Never grade with marks or letters.
 ${SAFETY}`,
@@ -318,6 +323,7 @@ ${SAFETY}`,
               items: {
                 type: 'object',
                 properties: {
+                  page: { type: 'integer', description: 'Which photo (1 = first page) the question is on.' },
                   question: { type: 'string' },
                   childAnswer: { type: 'string' },
                   correct: { type: 'boolean' },
@@ -333,14 +339,24 @@ ${SAFETY}`,
       },
     ],
     tool_choice: pickTool(MODEL_VISION, 'copy_check'),
-    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'Please check this page. Reply only by calling the copy_check tool.' }] }],
+    messages: [{
+      role: 'user',
+      content: [
+        ...images.flatMap((data, i): Anthropic.ContentBlockParam[] => [
+          { type: 'text', text: `Page ${i + 1}:` },
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
+        ]),
+        { type: 'text', text: `Please check ${images.length > 1 ? `all ${images.length} pages, in order` : 'this page'}. Reply only by calling the copy_check tool.` },
+      ],
+    }],
   }));
   const r = toolInput(res) as {
     subject?: string; readable?: boolean; praise?: string; neatness?: string;
-    items?: { question: string; childAnswer: string; correct: boolean; fix: string }[];
+    items?: { page?: number; question: string; childAnswer: string; correct: boolean; fix: string }[];
   };
-  const items = (r.items ?? []).slice(0, 30);
+  const items = (r.items ?? []).slice(0, 120);
   const result = {
+    pages: images.length,
     subject: String(r.subject ?? ''),
     readable: r.readable !== false,
     praise: String(r.praise ?? ''),
