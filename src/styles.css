@@ -81,7 +81,7 @@ p { margin: 0; }
 .btn.chalk { background: var(--chalk); color: var(--green); box-shadow: 0 5px 0 #a9b8ae; }
 .btn.ghost { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.3); font-family: var(--font); font-weight: 600; }
 .btn:active { transform: translateY(3px); box-shadow: none; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; filter: saturate(0.35); box-shadow: none; }
 
 .card { border-radius: 20px; padding: 14px; }
 .navy .card { background: var(--navy-card); }
@@ -166,3 +166,12 @@ p { margin: 0; }
 .logo-anim .logo-arrow { transform-box: fill-box; transform-origin: center; animation: arrowPop 2.1s ease-out both, arrowFloat 1.6s ease-in-out 2.1s infinite alternate; }
 .rise-in { animation: riseIn .6s ease-out both; }
 .pin-input::placeholder { letter-spacing: normal; font-family: var(--font); font-weight: 500; font-size: 16px; }
+
+/* Tablet: the AI class uses two columns (board left, talk + controls right). Phones are unchanged. */
+.ai-split, .ai-left, .ai-right { display: contents; }
+@media (min-width: 700px) {
+  .screen.ai-wide { max-width: 1100px; padding: 20px 28px; }
+  .ai-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .ai-left, .ai-right { display: flex; flex-direction: column; gap: 12px; }
+  .ai-left > :first-child { min-height: 320px; }
+}

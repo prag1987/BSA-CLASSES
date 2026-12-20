@@ -204,7 +204,8 @@ export function ParentSetup() {
         </>
       )}
 
-      <button className="btn primary spacer" disabled={!canNext || saving} onClick={next}>
+      {!canNext && <span className="note" role="status" style={{ marginTop: 'auto' }}>{pin.length < 4 ? '4-digit PIN भरो' : pin2.length < 4 ? 'PIN दोबारा भरो' : 'दोनों PIN एक जैसे नहीं हैं'}</span>}
+      <button className={`btn primary${canNext ? ' spacer' : ''}`} disabled={!canNext || saving} onClick={next}>
         {step + 1 < steps ? 'Next' : resetOnly ? 'Save new PIN' : state.children.length ? 'Save' : 'Next · Add child'}
       </button>
     </div>

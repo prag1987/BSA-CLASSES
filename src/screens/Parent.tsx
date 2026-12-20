@@ -151,7 +151,9 @@ function PushButton() {
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <button className="btn blue" style={{ height: 48, fontSize: 14 }} disabled={busy} onClick={on}>🔔 इस phone पर notification चालू करो</button>
+      {typeof Notification !== 'undefined' && Notification.permission === 'granted' && !msg
+        ? <span className="row" style={{ gap: 8, fontSize: 14, fontWeight: 700, color: 'var(--ok-text)' }}>🔔 इस phone पर notification: ON</span>
+        : <button className="btn blue" style={{ height: 48, fontSize: 14 }} disabled={busy} onClick={on}>🔔 इस phone पर notification चालू करो (अभी OFF)</button>}
       <span className="note">{msg || 'रात 9 बजे, अगर किसी बच्चे की उस दिन class नहीं हुई, तो phone पर notification और आपके Google email पर mail आएगा।'}</span>
     </div>
   );

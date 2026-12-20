@@ -162,7 +162,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   useEffect(() => {
     if (paused || saving) return;
-    const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    const t = setInterval(() => { if (navigator.onLine) setSecs((s) => s + 1); }, 1000);
     return () => clearInterval(t);
   }, [paused, saving]);
   useEffect(() => {
@@ -300,14 +300,14 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     </div>
   );
 
-  const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
+  const chip = { height: 44, padding: '0 16px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
   const status = paused ? 'Class paused' : busy ? (!turn && plan.chapterId ? "Priya Ma'am · book check kar rahi hain…" : "Priya Ma'am · soch rahi hain…") : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? "Priya Ma'am · bol rahi hain" : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
   const animate = !paused && (busy || listening || speaking);
 
   return (
-    <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
+    <div className="screen green ai-wide" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         <div className="grow col" style={{ gap: 2 }}>
           <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'Pehli class · Orientation' : label !== 'Class' ? label : turn?.board.title || 'Class'}</span>
@@ -324,6 +324,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       <div className="row" style={{ gap: 10, padding: '8px 12px', borderRadius: 999, background: '#24533F', alignSelf: 'flex-start' }}>
         <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 11px var(--display)' }}>AI</span>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{status}</span>
+        {speaking && <button aria-label="Ma'am, ruko" onClick={() => { stopVoice(); }} style={{ width: 32, height: 32, borderRadius: 10, border: 0, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="stop" size={14} color="var(--chalk)" /></button>}
         {animate && (
           <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">
             {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}
@@ -331,6 +332,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         )}
       </div>
 
+      <div className="ai-split"><div className="ai-left">
       <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
         {!turn ? (
           <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? "Priya Ma'am book check kar rahi hain…" : "Priya Ma'am aa rahi hain…") : 'Namaste!'}</span>
@@ -348,6 +350,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           {turn.activity !== 'chat' && stars > 0 && <span>{'⭐'.repeat(Math.min(stars, 10))}</span>}
         </div>
       )}
+      </div><div className="ai-right">
       {micMessage && !listening && (
         <div role="status" className="row" style={{ gap: 8, background: '#3B2A12', color: '#FFE2C2', borderRadius: 14, padding: '8px 12px', fontSize: 13, lineHeight: 1.4 }}>
           <span className="grow">{micMessage}</span>
@@ -394,12 +397,12 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={chip} disabled={!turn} onClick={() => turn && sayText(turn.say, voiceLang)}>▶ Phir se suno</button>
-        <button style={chip} onClick={() => { stopVoice(); toast.show("Priya Ma'am ruk gayin"); }}>Ma'am, ruko</button>
         <button style={chip} disabled={busy} onClick={() => step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye',undefined,true)}>Hindi mein samjhao</button>
         <button style={chip} onClick={() => setTyping(!typing)}>⌨ Type</button>
         {!turn?.orientation && plan.mode !== 'test' && <button style={chip} disabled={busy || !turn} onClick={() => { stopVoice(); setSwitching(true); }}>📚 Book badlo</button>}
       </div>
 
+      </div></div>
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
         <button onClick={() => (turn ? setConfirmCopy(true) : go('copy'))} style={barBtn}><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Copy</button>
         <button onClick={() => step('reply', 'Main atak gaya hoon, ek hint dijiye',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>

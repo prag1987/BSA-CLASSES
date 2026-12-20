@@ -11,6 +11,18 @@ import { Settings } from './screens/Settings';
 // Parent Zone screens need the PIN; opening them by link also asks for it.
 const PARENT_ROUTES = ['parent', 'timing', 'report', 'library', 'settings', 'add-child'];
 
+/** Thin bar at the top when the phone has no internet: AI class, copy check and uploads need it. */
+function OfflineBar() {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  if (online) return null;
+  return <div role="status" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, background: '#E5484D', color: '#fff', textAlign: 'center', fontSize: 13, fontWeight: 700, padding: '6px 12px' }}>Internet nahi hai · class, copy check aur upload ke liye internet chahiye</div>;
+}
+
 export default function App() {
   const route = useRoute();
   const { state } = useStore();
@@ -84,5 +96,5 @@ export default function App() {
     library: <BookLibrary />,
     settings: <Settings />,
   };
-  return <>{screens[route] ?? <Welcome />}</>;
+  return <><OfflineBar />{screens[route] ?? <Welcome />}</>;
 }

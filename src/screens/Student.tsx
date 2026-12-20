@@ -45,7 +45,7 @@ export function Who() {
               style={{ height: 140, borderRadius: 24, border: 0, color: 'var(--chalk)', background: on ? 'var(--green-card-on)' : 'var(--green-card)', boxShadow: on ? 'inset 0 0 0 3px #FF8A57' : 'inset 0 0 0 1px rgba(255,255,255,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <Avatar name={c.name} color={c.color} size={56} />
               <span className="display" style={{ fontWeight: 700, fontSize: 15 }}>{c.name}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.14)' }}>Class {c.cls}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 999, background: classesOn(state, c.id, todayISO()) > 0 ? '#14A38B' : 'rgba(255,255,255,0.14)' }}>Class {c.cls}{classesOn(state, c.id, todayISO()) > 0 ? ' · ✓ aaj ho gayi' : ''}</span>
             </button>
           );
         })}
@@ -111,11 +111,30 @@ export function StudentHome() {
           ))}
         </div>
       </div>
+      <TodayStrip childId={child.id} doneToday={doneToday} />
       <div className="grid2 spacer" style={{ gap: 10 }}>
         <a href="#/tests" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Weekly test</span><span className="small" style={{ color: 'var(--peach)' }}>One subject a day</span></a>
         <a href="#/exam" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Exam prep</span><span className="small" style={{ color: 'var(--peach)' }}>Revise · mock · mistakes</span></a>
       </div>
       <HomeTiles childId={child.id} />
+    </div>
+  );
+}
+
+function TodayStrip({ childId, doneToday }: { childId: string; doneToday: boolean }) {
+  const { data } = useLearning(childId);
+  const pending = data?.homework.filter((t) => t.status !== 'complete').length ?? 0;
+  const item = (ok: boolean, text: string) => (
+    <span className="row" style={{ gap: 8, fontSize: 14, fontWeight: 600 }}>
+      <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 11, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: ok ? '#14A38B' : 'transparent', boxShadow: ok ? 'none' : 'inset 0 0 0 2px var(--chalk-muted)' }}>{ok && <Icon name="check" size={14} color="#fff" stroke={3} />}</span>
+      {text}
+    </span>
+  );
+  return (
+    <div className="card col" style={{ gap: 8, padding: '12px 14px' }}>
+      <h2 style={{ fontSize: 15 }}>Aaj</h2>
+      {item(doneToday, doneToday ? 'Class ho gayi' : 'Class abhi baaki hai')}
+      {item(pending === 0, pending ? `${pending} homework baaki · Check copy dabao` : 'Koi homework baaki nahi')}
     </div>
   );
 }
