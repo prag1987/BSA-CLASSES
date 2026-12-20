@@ -59,7 +59,7 @@ export async function persistPages(chapter:DocumentReference, storage:FirebaseSt
       if(prev.exists() && prev.get('no')!==no)throw Error('Chapter number changed');
       const files=mergePages(prev.data()?.files??[],uploaded);
       const data={no,title:(title.trim()||prev.data()?.title||'Chapter '+no).slice(0,80),files,updatedAt:serverTimestamp()};
-      if(prev.exists())tx.update(chapter,{...data,brief:deleteField(),briefFiles:deleteField(),briefKey:deleteField()});
+      if(prev.exists())tx.update(chapter,{...data,brief:deleteField(),briefFiles:deleteField(),briefKey:deleteField(),briefStatus:deleteField()});
       else tx.set(chapter,{...data,createdAt:serverTimestamp()});
     });
     const verify=await getDocFromServer(chapter);

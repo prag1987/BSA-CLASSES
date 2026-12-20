@@ -11,6 +11,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
@@ -456,6 +457,35 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
   });
   return {...base,brief};
 }
+
+// As soon as a chapter's pages are uploaded (or changed), the teacher reads them in the background,
+// so the class never opens with "Teacher is reading the chapter…" in front of the child.
+// The brief is cached on the chapter (briefKey = the file list), so this costs one read per upload.
+export const prepareChapter = onDocumentWritten(
+  { document: 'families/{uid}/books/{bookId}/chapters/{chapterId}', region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 540, memory: '1GiB', maxInstances: 3, retry: false },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after?.exists) return;
+    const d = after.data() as { files?: { path: string; start?: number; end?: number }[]; briefKey?: string; briefStatus?: string };
+    const files = d.files ?? [];
+    if (!files.length) return;
+    const key = JSON.stringify(files.map((f) => [f.path, f.start, f.end]));
+    if (d.briefKey === key) { if (d.briefStatus !== 'ready') await after.ref.update({ briefStatus: 'ready', briefError: FieldValue.delete() }); return; }
+    if (d.briefStatus === 'reading' && (d as { briefFor?: string }).briefFor === key) return; // already on it
+    const { uid, bookId, chapterId } = event.params;
+    await after.ref.update({ briefStatus: 'reading', briefFor: key, briefError: FieldValue.delete() });
+    try {
+      const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
+      await chapterBrief(client, uid, bookId, chapterId);
+      await after.ref.update({ briefStatus: 'ready' }).catch(() => undefined);
+    } catch (e) {
+      const msg = e instanceof HttpsError ? e.message : 'Teacher chapter nahi padh payi. Class mein dobara koshish karegi.';
+      console.error('prepareChapter failed', uid, bookId, chapterId, e);
+      if ((e as HttpsError)?.code === 'aborted') return; // pages changed meanwhile; the next write starts again
+      await after.ref.update({ briefStatus: 'error', briefError: String(msg).slice(0, 200) }).catch(() => undefined);
+    }
+  },
+);
 
 // Any unexpected error goes back to the app with its message (instead of a bare "INTERNAL").
 async function explain<T>(p: Promise<T>): Promise<T> {

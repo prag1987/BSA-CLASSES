@@ -3,5 +3,5 @@ import { initializeApp } from 'firebase-admin/app';
 initializeApp();
 
 export { speak } from './voice';
-export { teach, checkCopy, readPages, readContents } from './teacher';
+export { teach, checkCopy, readPages, readContents, prepareChapter } from './teacher';
 export { missedClassCheck } from './alerts';

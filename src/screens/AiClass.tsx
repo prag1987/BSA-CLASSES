@@ -6,7 +6,7 @@ import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
-import { useBooks, useChapters } from '../library';
+import { useBooks, useChapters, chapterReady } from '../library';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
@@ -87,8 +87,8 @@ function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick
       {bookId && (
         chapters === undefined ? <p role="alert">Chapters नहीं खुल पाए। Internet check करो।</p> : chapters === null ? <span className="muted">Loading…</span> : (() => {
           const rows = [
-            ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined })),
-            ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined })),
+            ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined, ready: chapterReady(c) })),
+            ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined, ready: false })),
           ].sort((a, b) => a.no - b.no);
           return rows.length === 0 ? (
             <>
@@ -101,7 +101,7 @@ function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick
                 <button key={c.no} style={tile} onClick={() => onPick(c.id ? { bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` } : { bookId, contentsNo: c.no, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
                   <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
                   <span className="grow">{c.title}</span>
-                  <span className="small muted">{c.pages ? `${c.pages} pages` : 'Index only'}</span>
+                  <span className="small muted">{c.pages ? (c.ready ? `✓ ${c.pages} pages` : `${c.pages} pages`) : 'Index only'}</span>
                 </button>
               ))}
               <span className="small muted">"Index only" chapters: teacher ke paas sirf naam hai, woh book ka page camera se dikhane ko kahegi.</span>
@@ -318,7 +318,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
       <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
         {!turn ? (
-          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? 'Teacher chapter पढ़ रही हैं…' : 'Teacher आ रही हैं…') : 'नमस्ते!'}</span>
+          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? 'Teacher आ रही हैं…' : 'नमस्ते!'}</span>
         ) : (
           <>
             <span className="serif" style={{ fontSize: 24 }}>{turn.board.title}</span>

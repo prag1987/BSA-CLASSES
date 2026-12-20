@@ -15,7 +15,9 @@ import { cloud } from './store';
 export type ContentsEntry = { no: number; title: string; page?: number };
 export type BookDoc = { id: string; title: string; subject: string; cls: number; contents?: ContentsEntry[] };
 export type ChapterFile = PageFile;
-export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[] };
+export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[]; briefStatus?: 'reading' | 'ready' | 'error'; briefError?: string; briefKey?: string };
+/** Has the teacher already read this chapter's pages (done in the background after upload)? */
+export const chapterReady = (c: ChapterDoc) => c.briefStatus === 'ready' || (!!c.briefKey && c.briefKey === JSON.stringify(c.files.map((f) => [f.path, f.start, f.end])));
 
 const uid = () => cloud?.auth.currentUser?.uid ?? '';
 const storage = () => getStorage(cloud!.app);

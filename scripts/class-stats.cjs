@@ -1,6 +1,7 @@
-// Read-only class count per child, for Cloud Shell:  cd ~/BSA-CLASSES/functions && node ../scripts/class-stats.cjs
-// (run from functions/ so firebase-admin is found). Prints classes, minutes, days and AI lessons per child.
-const admin = require('firebase-admin');
+// Read-only class count per child, for Cloud Shell:  node ~/BSA-CLASSES/scripts/class-stats.cjs
+// (firebase-admin is loaded from functions/node_modules). Prints classes, minutes, days and AI lessons per child.
+const path = require('path');
+const admin = require('module').createRequire(path.join(__dirname, '..', 'functions', 'package.json'))('firebase-admin');
 admin.initializeApp({ projectId: 'bsa-classes' });
 const db = admin.firestore();
 

@@ -5,7 +5,7 @@ import { ChildChips, Icon, useToast } from '../components';
 import { useStore } from '../store';
 import { CLASS3_BOOKS } from '../data';
 import { gaps, mergePages } from '../bookPages';
-import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, type BookDoc, type ChapterDoc } from '../library';
+import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, type BookDoc, type ChapterDoc } from '../library';
 
 const MAX_FILES = 30;
 const MAX_PDF_MB = 22;
@@ -292,7 +292,7 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
       <b style={{ fontSize: 17 }}>Chapter save हो गया</b>
       <span>{done}</span>
       {!!missing.length && <span className="small">कुछ pages बाक़ी हैं: {missing.join(', ')}। बाद में "Pages जोड़ो" से जोड़ सकते हैं।</span>}
-      <span className="small muted">अब class में "आज क्या पढ़ेंगे?" में ये chapter चुनें। पहली बार teacher pages पढ़ने में 20–40 second लेगी।</span>
+      <span className="small muted">Teacher अभी पीछे से ये chapter पढ़ रही है (1–2 minute)। Chapter list में "✓ Teacher तैयार" दिखे, फिर class में बच्चे को सीधे पढ़ाना शुरू करेगी।</span>
       <div className="row" style={{ gap: 8, width: '100%' }}>
         <button className="btn" style={ghost} onClick={() => onDone(`Ch ${n} saved ✓`)}>Done</button>
         <button className="btn primary" style={{ height: 48, flex: 1 }} onClick={() => { setDone(''); setFiles([]); setRanges([]); setNo(''); setTitle(''); setProgress(null); notify(''); setStep(1); }}>एक और chapter</button>
@@ -435,6 +435,12 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
   );
 }
 
+function BriefBadge({ ch }: { ch: ChapterDoc }) {
+  const ready = chapterReady(ch);
+  const look = ready ? ['#14A38B', '✓ Teacher तैयार'] : ch.briefStatus === 'error' ? ['#E5484D', '⚠ पढ़ नहीं पाई'] : ['#6B5BD6', 'Teacher पढ़ रही है…'];
+  return <span title={ch.briefStatus === 'error' ? ch.briefError : undefined} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: look[0], color: '#fff', whiteSpace: 'nowrap' }}>{look[1]}</span>;
+}
+
 function ChapterRow({ bookId, ch, open, onToggle }: { bookId: string; ch: ChapterDoc; open: boolean; onToggle: () => void }) {
   const [urls, setUrls] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -449,10 +455,14 @@ function ChapterRow({ bookId, ch, open, onToggle }: { bookId: string; ch: Chapte
       <button onClick={onToggle} aria-expanded={open} className="row" style={{ width: '100%', minHeight: 50, border: 0, background: 'transparent', color: '#fff', gap: 10, padding: '8px 12px', textAlign: 'left' }}>
         <span className="display" style={{ fontWeight: 800, fontSize: 13, width: 44, flex: 'none', color: '#FF8A57' }}>Ch {ch.no}</span>
         <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{ch.title}</span>
-        <span className="small muted">{ch.files.length} {ch.files.length === 1 ? 'file' : 'files'}</span>
+        <span className="col" style={{ alignItems: 'flex-end', gap: 2, flex: 'none' }}>
+          <span className="small muted">{ch.files.length} {ch.files.length === 1 ? 'file' : 'files'}</span>
+          <BriefBadge ch={ch} />
+        </span>
       </button>
       {open && (
         <div className="col" style={{ gap: 8, padding: '0 12px 12px' }}>
+          {ch.briefStatus === 'error' && !chapterReady(ch) && <span className="note">Teacher ये pages नहीं पढ़ पाई: {ch.briefError}. Class में चुनने पर वो फिर कोशिश करेगी; ना हो तो pages साफ़ photo से दोबारा जोड़ें।</span>}
           <small>Pages: {ch.files.map(f=>f.start?(f.start===f.end?f.start:f.start+'–'+f.end):'unknown').join(', ')} {gaps(ch.files).length?' · Missing '+gaps(ch.files).join(', '):''}</small>
           {!urls ? <span className="small muted">Loading…</span> : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
