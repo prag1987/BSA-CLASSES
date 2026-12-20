@@ -13,7 +13,7 @@ export const engineAvailable = () => !!cloud?.auth.currentUser;
 
 function fn<I, O>(name: string) {
   if (!cloud) throw new Error('prototype');
-  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 70000 });
+  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 130000 });
 }
 
 export async function teacherTurn(input: { action: 'start' | 'reply'; childId: string; history: Turn[]; message?: string; image?: string; subject?: string }) {

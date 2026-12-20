@@ -13,6 +13,17 @@ const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 // Haiku for the everyday back-and-forth (cheap, fast); Sonnet when there is a photo to read.
 const MODEL_TALK = 'claude-haiku-5-5';
 const MODEL_VISION = 'claude-sonnet-5-5';
+
+// Sonnet doesn't accept a forced tool choice, so it is asked (in the prompt) to call the tool; Haiku is forced.
+function pickTool(model: string, name: string): Anthropic.MessageCreateParams['tool_choice'] {
+  return model === MODEL_TALK ? { type: 'tool', name } : { type: 'auto' };
+}
+
+function toolInput(res: Anthropic.Message): Record<string, unknown> {
+  const tool = res.content.find((b) => b.type === 'tool_use');
+  if (tool?.type !== 'tool_use') throw new HttpsError('unavailable', 'AI ने जवाब ठीक से नहीं दिया, एक बार फिर try करो');
+  return tool.input as Record<string, unknown>;
+}
 const DAILY_TURNS = 300; // per family per day, a cost guard
 const MAX_IMAGE_B64 = 2_800_000; // ~2 MB photo
 
@@ -118,7 +129,7 @@ function readImage(raw: unknown): string | null {
   return b64;
 }
 
-export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 5 }, (req) => explain(teachTurn(req)));
+export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '512MiB', maxInstances: 5 }, (req) => explain(teachTurn(req)));
 
 async function teachTurn(req: CallableRequest) {
   const uid = req.auth?.uid;
@@ -207,19 +218,19 @@ ${SAFETY}`;
   // A teacher turn.
   const userContent: Anthropic.ContentBlockParam[] = [];
   if (image) userContent.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
-  userContent.push({ type: 'text', text: action === 'start' ? '(The child has joined the class. Begin.)' : message || (image ? '(The child shows you this book page.)' : '(The child is quiet.)') });
+  userContent.push({ type: 'text', text: (action === 'start' ? '(The child has joined the class. Begin.)' : message || (image ? '(The child shows you this book page.)' : '(The child is quiet.)')) + (image ? '\n(Reply only by calling the teacher_turn tool.)' : '') });
   const messages = [...convo, { role: 'user' as const, content: userContent }].reduce<Anthropic.MessageParam[]>(mergeSameRole, []);
 
+  const model = image ? MODEL_VISION : MODEL_TALK;
   const res = await ask(() => client.messages.create({
-    model: image ? MODEL_VISION : MODEL_TALK,
-    max_tokens: 600,
+    model,
+    max_tokens: image ? 3000 : 600,
     system,
     tools: [TEACHER_TOOL],
-    tool_choice: { type: 'tool', name: 'teacher_turn' },
+    tool_choice: pickTool(model, 'teacher_turn'),
     messages,
   }));
-  const tool = res.content.find((b) => b.type === 'tool_use');
-  const t = (tool?.type === 'tool_use' ? tool.input : {}) as Partial<TeacherTurn>;
+  const t = toolInput(res) as Partial<TeacherTurn>;
   return {
     say: String(t.say ?? '').slice(0, 400),
     board: { title: String(t.board?.title ?? '').slice(0, 60), lines: (t.board?.lines ?? []).slice(0, 4).map((l) => String(l).slice(0, 80)) },
@@ -274,7 +285,7 @@ function mergeSameRole(acc: Anthropic.MessageParam[], m: Anthropic.MessageParam)
 }
 
 // Copy check: read a photo of the child's notebook and give kind, specific feedback.
-export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 60, memory: '512MiB', maxInstances: 3 }, (req) => explain(copyCheck(req)));
+export const checkCopy = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '512MiB', maxInstances: 3 }, (req) => explain(copyCheck(req)));
 
 async function copyCheck(req: CallableRequest) {
   const uid = req.auth?.uid;
@@ -288,7 +299,7 @@ async function copyCheck(req: CallableRequest) {
   const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
   const res = await ask(() => client.messages.create({
     model: MODEL_VISION,
-    max_tokens: 1200,
+    max_tokens: 4000,
     system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang)}
 Be kind and specific. Mark each question you can read. If the photo is unclear, say so instead of guessing. Never grade with marks or letters.
 ${SAFETY}`,
@@ -321,11 +332,10 @@ ${SAFETY}`,
         },
       },
     ],
-    tool_choice: { type: 'tool', name: 'copy_check' },
-    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'Please check this page.' }] }],
+    tool_choice: pickTool(MODEL_VISION, 'copy_check'),
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'Please check this page. Reply only by calling the copy_check tool.' }] }],
   }));
-  const tool = res.content.find((b) => b.type === 'tool_use');
-  const r = (tool?.type === 'tool_use' ? tool.input : {}) as {
+  const r = toolInput(res) as {
     subject?: string; readable?: boolean; praise?: string; neatness?: string;
     items?: { question: string; childAnswer: string; correct: boolean; fix: string }[];
   };
