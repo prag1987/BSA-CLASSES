@@ -28,8 +28,8 @@ export function briefInfo(c: ChapterDoc, now = Date.now()): { state: 'ready' | '
   const started = c.briefStartedAt?.toMillis();
   const elapsed = started ? Math.max(0, now - started) / 1000 : 0;
   if (c.briefStatus === 'reading' && started && elapsed > 10 * 60) return { state: 'error', pct: 0, minsLeft: 0 }; // stuck
-  // Expected time: a PDF section takes the AI about a minute, a photo about 15 seconds.
-  const expected = Math.max(20, c.files.reduce((t, f) => t + (f.type === 'pdf' ? 75 : 15), 0));
+  // Expected time: a PDF section takes the AI about two minutes, a photo about 15 seconds.
+  const expected = Math.max(20, c.files.reduce((t, f) => t + (f.type === 'pdf' ? 120 : 15), 0));
   const fromFiles = done > 0 ? (done / total) * 100 : 0;
   const fromTime = Math.min(92, (elapsed / expected) * 92);
   const pct = Math.max(5, Math.round(Math.max(fromFiles, fromTime)));
