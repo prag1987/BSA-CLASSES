@@ -12,7 +12,7 @@ const keyOf = (files) => JSON.stringify(files.map((f) => [f.path, f.start, f.end
   for (const d of chapters.docs) {
     const c = d.data();
     if (!c.files?.length || c.briefKey === keyOf(c.files) || c.briefStatus === 'reading') continue;
-    await d.ref.update({ briefRequestedAt: admin.firestore.FieldValue.serverTimestamp() });
+    await d.ref.update({ briefStatus: admin.firestore.FieldValue.delete(), briefRequestedAt: admin.firestore.FieldValue.serverTimestamp() });
     n++;
     await new Promise((r) => setTimeout(r, 4000)); // gentle: a few at a time
   }
