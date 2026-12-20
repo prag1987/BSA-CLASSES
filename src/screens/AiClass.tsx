@@ -5,13 +5,87 @@ import { Icon, useToast } from '../components';
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, sayText, stopVoice } from '../voice';
-import { endClass, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
+import { endClass, hasLessons, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
+import { useBooks, useChapters } from '../library';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
+type Plan = { bookId?: string; chapterId?: string; label: string };
+
+// Before class: pick today's subject (book) and chapter. A child's very first class is always the orientation.
 export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => void }) {
+  const child = useActiveChild();
+  const [first, setFirst] = useState<boolean | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  useEffect(() => {
+    if (!child) return;
+    hasLessons(child.id).then((has) => { setFirst(!has); if (!has) setPlan({ label: 'पहली class · Orientation' }); }).catch(() => setFirst(false));
+  }, [child]);
+  if (!child) { go('who'); return null; }
+  if (plan) return <AiClassRun plan={plan} onUnavailable={onUnavailable} />;
+  if (first === null) return <div className="screen green" style={{ justifyContent: 'center', alignItems: 'center' }}><span className="muted">Loading…</span></div>;
+  return <LessonPicker cls={child.cls} name={child.name} onPick={setPlan} />;
+}
+
+function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick: (p: Plan) => void }) {
+  const books = useBooks(cls);
+  const [bookId, setBookId] = useState<string | null>(null);
+  const chapters = useChapters(bookId);
+  const book = books?.find((b) => b.id === bookId);
+  const tile = { minHeight: 54, borderRadius: 16, border: 0, background: '#24533F', color: 'var(--chalk)', padding: '10px 14px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 600 } as const;
+  return (
+    <div className="screen green" style={{ background: 'var(--green-deep)', gap: 12 }}>
+      <div className="row" style={{ gap: 10 }}>
+        <button className="icon-btn" aria-label="Back" onClick={() => (bookId ? setBookId(null) : go('home'))} style={{ background: '#24533F', color: 'var(--chalk)' }}>‹</button>
+        <div className="col" style={{ gap: 2 }}>
+          <span className="display" style={{ fontSize: 18, fontWeight: 800 }}>{bookId ? 'कौन सा chapter?' : 'आज क्या पढ़ेंगे?'}</span>
+          <span className="small muted">{name} · Class {cls}{book ? ` · ${book.subject}` : ''}</span>
+        </div>
+      </div>
+
+      {!bookId && (
+        <>
+          {books === null ? <span className="muted">Loading…</span> : books.length === 0 ? (
+            <span className="note">अभी Class {cls} की कोई book library में नहीं है। Parent Zone → Books में book और chapter upload करो। तब तक teacher खुद topic चुनेगी।</span>
+          ) : (
+            <div className="col" style={{ gap: 8 }}>
+              {books.map((b) => (
+                <button key={b.id} style={tile} onClick={() => setBookId(b.id)}>
+                  <span className="small" style={{ width: 64, flex: 'none', color: 'var(--peach)', fontWeight: 800 }}>{b.subject}</span>
+                  <span className="grow">{b.title}</span><span aria-hidden="true">›</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Teacher खुद तय करे</button>
+        </>
+      )}
+
+      {bookId && (
+        chapters === null ? <span className="muted">Loading…</span> : chapters.length === 0 ? (
+          <>
+            <span className="note">इस book का कोई chapter upload नहीं हुआ है। Parent Zone → Books में chapter upload करो।</span>
+            <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>फिर भी {book?.subject} पढ़ो</button>
+          </>
+        ) : (
+          <div className="col" style={{ gap: 8 }}>
+            {chapters.map((c) => (
+              <button key={c.id} style={tile} onClick={() => onPick({ bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
+                <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
+                <span className="grow">{c.title}</span>
+                <span className="small muted">{c.files.length} pages</span>
+              </button>
+            ))}
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) => void; plan: Plan }) {
   const child = useActiveChild();
   const { actions, state } = useStore();
   const toast = useToast();
@@ -49,7 +123,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
     setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
     try {
-      const t = await teacherTurn({ action, childId: child.id, history, message, image });
+      const t = await teacherTurn({ action, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId });
       setTurn(t);
       setHistory([...sent, { role: 'teacher', text: t.say }]);
       if (t.say) void sayText(t.say, voiceLang);
@@ -106,7 +180,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
     try {
       await actions.addSession(child.id, minutes);
       // The class summary for the report and the next class; don't block on it.
-      if (history.length > 1) void endClass({ childId: child.id, history, minutes }).catch(() => undefined);
+      if (history.length > 1) void endClass({ childId: child.id, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId }).catch(() => undefined);
       toast.show(!counts ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.` : already ? 'Extra class saved · well done!' : 'Class saved · attendance marked for today');
       setTimeout(() => go('home'), 1200);
     } catch {
@@ -125,7 +199,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
     <div className="screen green" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         <div className="grow col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'पहली class · Orientation' : turn?.board.title || 'Class'}</span>
+          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'पहली class · Orientation' : plan.label !== 'Class' ? plan.label : turn?.board.title || 'Class'}</span>
           <span className="small muted">{child.name} · Class {child.cls}</span>
         </div>
         <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
@@ -148,7 +222,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
 
       <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
         {!turn ? (
-          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? 'Teacher आ रही हैं…' : 'नमस्ते!'}</span>
+          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? 'Teacher chapter पढ़ रही हैं…' : 'Teacher आ रही हैं…') : 'नमस्ते!'}</span>
         ) : (
           <>
             <span className="serif" style={{ fontSize: 24 }}>{turn.board.title}</span>

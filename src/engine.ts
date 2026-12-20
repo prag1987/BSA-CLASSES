@@ -1,6 +1,15 @@
 // Client side of the teaching engine (server functions "teach" and "checkCopy").
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
 import { cloud } from './store';
+
+/** Has this child had any AI class yet? (No → the first class is the orientation.) */
+export async function hasLessons(childId: string) {
+  const uid = cloud?.auth.currentUser?.uid;
+  if (!cloud || !uid) return false;
+  const s = await getDocs(query(collection(cloud.db, 'families', uid, 'lessons'), where('childId', '==', childId), limit(1)));
+  return !s.empty;
+}
 
 export type Turn = { role: 'teacher' | 'child'; text: string };
 export type TeacherTurn = { say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
@@ -14,14 +23,14 @@ export const engineAvailable = () => !!cloud?.auth.currentUser;
 
 function fn<I, O>(name: string) {
   if (!cloud) throw new Error('prototype');
-  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: name === 'checkCopy' ? 310000 : 130000 });
+  return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 310000 });
 }
 
-export async function teacherTurn(input: { action: 'start' | 'reply'; childId: string; history: Turn[]; message?: string; image?: string; subject?: string }) {
+export async function teacherTurn(input: { action: 'start' | 'reply'; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input, TeacherTurn>('teach')(input)).data;
 }
 
-export async function endClass(input: { childId: string; history: Turn[]; minutes: number; subject?: string }) {
+export async function endClass(input: { childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string }>('teach')({ ...input, action: 'end' })).data;
 }
 

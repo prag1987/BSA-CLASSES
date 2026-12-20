@@ -47,6 +47,20 @@ service cloud.firestore {
         allow read: if isOwner(familyId);
         allow write: if false;
       }
+
+      // Book library: books per class, chapters with page files in Storage.
+      match /books/{bookId} {
+        allow read, delete: if isOwner(familyId);
+        allow create, update: if isOwner(familyId)
+          && request.resource.data.title is string && request.resource.data.title.size() <= 80
+          && request.resource.data.cls is int;
+        match /chapters/{chapterId} {
+          allow read, delete: if isOwner(familyId);
+          allow create, update: if isOwner(familyId)
+            && request.resource.data.no is int
+            && request.resource.data.files is list && request.resource.data.files.size() <= 30;
+        }
+      }
     }
 
     match /{document=**} {

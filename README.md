@@ -70,7 +70,7 @@ Deploy (from Google Cloud Shell or any machine with Node 20):
 
 ```
 git clone https://github.com/prag1987/BSA-CLASSES && cd BSA-CLASSES
-npx firebase-tools@13.29.1 deploy --only functions,firestore --project bsa-classes
+npx firebase-tools@13.29.1 deploy --only functions,firestore,storage --project bsa-classes
 ```
 
 ## Teaching engine, copy check and missed-class alerts
