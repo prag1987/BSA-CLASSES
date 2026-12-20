@@ -24,6 +24,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
   const [listening, setListening] = useState(false);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState('');
+  const [heard, setHeard] = useState('');
   const [paused, setPaused] = useState(false);
   const [secs, setSecs] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -45,6 +46,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
     if (!child || busy) return;
     setBusy(true);
     stopVoice();
+    setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
     try {
       const t = await teacherTurn({ action, childId: child.id, history, message, image });
@@ -155,6 +157,7 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
         )}
       </div>
 
+      {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">तुमने कहा: </span>{heard}</div>}
       {turn?.say && (
         <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.say}</div>
       )}
