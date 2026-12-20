@@ -152,6 +152,23 @@ function PushButton() {
   );
 }
 
+// How the teacher says the child's name (speech recognition and the voice can get Indian names wrong).
+function SpokenName({ childId, name, spoken, onSave }: { childId: string; name: string; spoken: string; onSave: (v: string) => Promise<void> }) {
+  const [v, setV] = useState(spoken);
+  const id = `spoken-${childId}`;
+  return (
+    <div className="card col" style={{ gap: 8, padding: 16 }}>
+      <label htmlFor={id} style={{ fontSize: 14, fontWeight: 700 }}>Teacher {name} को कैसे बुलाए?</label>
+      <span className="small muted">हिंदी में सही उच्चारण लिखो, जैसे मानविक। Teacher यही नाम बोलेगी और लिखेगी।</span>
+      <div className="row" style={{ gap: 8 }}>
+        <input id={id} value={v} onChange={(e) => setV(e.target.value)} placeholder="जैसे: मानविक" maxLength={40} autoComplete="off"
+          style={{ flex: 1, height: 48, borderRadius: 14, border: '1px solid rgba(255,255,255,0.25)', padding: '0 14px', fontSize: 16, background: 'rgba(255,255,255,0.08)', color: 'inherit' }} />
+        <button className="btn primary" style={{ width: 'auto', height: 48, padding: '0 18px', fontSize: 14 }} disabled={v.trim() === spoken.trim()} onClick={() => onSave(v)}>Save</button>
+      </div>
+    </div>
+  );
+}
+
 function NoChildren() {
   return (
     <div className="screen navy" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
@@ -188,6 +205,7 @@ export function Timing() {
           ))}
         </div>
       </div>
+      <SpokenName key={child.id} childId={child.id} name={child.name} spoken={child.spoken ?? ''} onSave={async (v) => { await actions.setSpokenName(child.id, v); toast.show('नाम save हो गया'); }} />
       <div className="card col" style={{ gap: 12, padding: 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Study days</span><span className="small muted">Tap to set weekly off</span></div>
         <div role="group" aria-label="Study days" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>

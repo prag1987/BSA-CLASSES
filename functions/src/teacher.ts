@@ -92,14 +92,14 @@ async function loadContext(uid: string, childId: string) {
     fam.collection('lessons').where('childId', '==', childId).get(), // small list; sorted below (no composite index needed)
   ]);
   if (!childSnap.exists) throw new HttpsError('not-found', 'Child not found.');
-  const c = childSnap.data() as { name?: string; cls?: number; medium?: string };
+  const c = childSnap.data() as { name?: string; spoken?: string; cls?: number; medium?: string };
   const lessons = lessonsSnap.docs
     .map((d) => d.data() as { kind: string; summary?: string; profile?: Record<string, string>; topic?: string; endedAt?: { toMillis(): number } })
     .sort((a, b) => (b.endedAt?.toMillis() ?? 0) - (a.endedAt?.toMillis() ?? 0))
     .slice(0, 3);
   return {
     lang: (famSnap.data()?.lang as string) ?? 'hi-en',
-    child: { name: String(c.name ?? 'बेटा').slice(0, 30), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
+    child: { name: String(c.name ?? 'बेटा').slice(0, 30), spoken: String(c.spoken ?? '').slice(0, 40), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
     lessons,
   };
 }
@@ -152,7 +152,8 @@ async function teachTurn(req: CallableRequest) {
     .map((l) => `- ${l.kind === 'orientation' ? 'Orientation' : l.topic ?? 'Class'}: ${l.summary ?? ''}${l.profile ? ` Profile: ${JSON.stringify(l.profile)}` : ''}`)
     .join('\n');
   const system = `You are the warm, calm, patient home tutor in the "BSA Home Tutor" app.
-Student: ${ctx.child.name}, Class ${ctx.child.cls}, ${ctx.child.medium} medium. Short turns only: a small child is listening on a phone.
+Student: ${ctx.child.name}${ctx.child.spoken ? ` (say and write the name exactly as "${ctx.child.spoken}")` : ''}, Class ${ctx.child.cls}, ${ctx.child.medium} medium.
+The child's words reach you through phone speech-to-text, which often misspells Indian names and words (e.g. मनविक or माणविक for मानविक). Never copy a misheard spelling of the child's name: always use ${ctx.child.spoken ? `"${ctx.child.spoken}"` : 'the saved name above'}. If a word looks garbled, guess the meaning from context instead of asking again and again. Short turns only: a small child is listening on a phone.
 ${styleFor(ctx.lang)}
 ${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
 ${past ? `What you know from earlier classes:\n${past}` : ''}

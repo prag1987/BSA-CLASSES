@@ -16,6 +16,7 @@ export type Child = {
   medium: string;
   addedOn: string; // YYYY-MM-DD
   timing?: Timing;
+  spoken?: string; // how the teacher should say/write the name, e.g. "मानविक"
 };
 
 export type Family = {
@@ -61,6 +62,7 @@ export type Actions = {
   addChild(c: ChildInput): Promise<string>;
   setActiveChild(id: string): void;
   setTiming(childId: string, t: Timing): Promise<void>;
+  setSpokenName(childId: string, spoken: string): Promise<void>;
   addSession(childId: string, minutes: number): Promise<void>;
   addHoliday(h: Holiday): Promise<void>;
   removeHoliday(date: string): Promise<void>;
@@ -329,6 +331,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return;
         }
         await updateDoc(doc(famRef(), 'children', childId), { timing: t });
+      },
+      async setSpokenName(childId, spoken) {
+        const v = spoken.trim().slice(0, 40);
+        if (!cloud) {
+          setLocal((l) => ({ ...l, children: l.children.map((c) => (c.id === childId ? { ...c, spoken: v } : c)) }));
+          return;
+        }
+        await updateDoc(doc(famRef(), 'children', childId), { spoken: v });
       },
       async addSession(childId, minutes) {
         const s: ClassSession = { childId, date: todayISO(), minutes };
