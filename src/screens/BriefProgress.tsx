@@ -20,7 +20,7 @@ export function BriefProgress({ ch, parent }: { ch: ChapterDoc; parent?: boolean
       <span style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.15)', overflow: 'hidden' }}>
         <span style={{ display: 'block', height: '100%', width: `${b.pct}%`, background: 'var(--orange)', transition: 'width .6s ease' }} />
       </span>
-      <span style={{ fontSize: 10, opacity: 0.75, whiteSpace: 'nowrap' }}>~{b.minsLeft} min {parent ? 'और' : 'aur'}</span>
+      <span style={{ fontSize: 10, opacity: 0.75, whiteSpace: 'nowrap' }}>{b.minsLeft ? `~${b.minsLeft} min ${parent ? 'और' : 'aur'}` : parent ? 'बस थोड़ा और…' : 'bas thoda aur…'}</span>
     </span>
   );
 }

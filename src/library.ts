@@ -27,11 +27,14 @@ export function briefInfo(c: ChapterDoc, now = Date.now()): { state: 'ready' | '
   const done = Math.min(c.briefDone ?? 0, total);
   const started = c.briefStartedAt?.toMillis();
   const elapsed = started ? Math.max(0, now - started) / 1000 : 0;
-  if (c.briefStatus === 'reading' && started && elapsed > 12 * 60) return { state: 'error', pct: 0, minsLeft: 0 }; // stuck
-  const perFile = done > 0 ? elapsed / done : 12;
-  const left = Math.max(10, (total - done) * perFile - (done > 0 ? 0 : elapsed));
-  const pct = Math.max(5, Math.min(95, Math.round(done > 0 ? (done / total) * 100 : Math.min(30, (elapsed / (total * 12)) * 100))));
-  return { state: c.briefStatus === 'reading' ? 'reading' : 'waiting', pct, minsLeft: Math.max(1, Math.ceil(left / 60)) };
+  if (c.briefStatus === 'reading' && started && elapsed > 10 * 60) return { state: 'error', pct: 0, minsLeft: 0 }; // stuck
+  // Expected time: a PDF section takes the AI about a minute, a photo about 15 seconds.
+  const expected = Math.max(20, c.files.reduce((t, f) => t + (f.type === 'pdf' ? 75 : 15), 0));
+  const fromFiles = done > 0 ? (done / total) * 100 : 0;
+  const fromTime = Math.min(92, (elapsed / expected) * 92);
+  const pct = Math.max(5, Math.round(Math.max(fromFiles, fromTime)));
+  const left = done > 0 ? (elapsed / done) * (total - done) : expected - elapsed;
+  return { state: c.briefStatus === 'reading' ? 'reading' : 'waiting', pct, minsLeft: left > 0 ? Math.max(1, Math.ceil(left / 60)) : 0 };
 }
 /** Ask the teacher to read a chapter again (after an error). */
 export async function retryBrief(bookId: string, chapterId: string) {
