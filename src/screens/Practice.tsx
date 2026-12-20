@@ -17,19 +17,23 @@ function CopyCheckLive() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<CopyResult | null>(null);
+  const [error, setError] = useState('');
   const [open, setOpen] = useState(0);
   if (!child) { go('who'); return null; }
   const pick = async (f?: File) => {
     if (!f) return;
     setBusy(true);
     setRes(null);
+    setError('');
     try {
       const r = await checkCopy({ childId: child.id, image: await photoToBase64(f, 1600) });
       setRes(r);
       setOpen(r.items.findIndex((i) => !i.correct));
     } catch (e) {
-      const code = (e as { code?: string }).code ?? '';
-      toast.show(/not-found|internal|unavailable/.test(code) ? 'Copy check अभी चालू नहीं है (server deploy बाकी)' : code.includes('resource-exhausted') ? 'आज की limit पूरी हो गई' : 'Check नहीं हो पाया, फिर से photo लो');
+      const err = e as { code?: string; message?: string };
+      const code = err.code ?? '';
+      console.warn('checkCopy failed', code, err.message);
+      setError(code.includes('resource-exhausted') ? 'आज की limit पूरी हो गई' : code.includes('not-found') ? 'Copy check server पर अभी deploy नहीं हुआ है' : `Check नहीं हो पाया: ${err.message || code || 'photo नहीं पढ़ी जा सकी'} (${code || 'app'})`);
     } finally {
       setBusy(false);
     }
@@ -41,6 +45,7 @@ function CopyCheckLive() {
         <Icon name="camera" size={20} color="var(--orange-deep)" /> {busy ? 'Teacher copy देख रही हैं…' : res ? 'दूसरा page दिखाओ' : 'Copy का photo लो'}
         <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} />
       </label>
+      {error && <div role="alert" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 14, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{error}</div>}
       {!res && !busy && <span className="note">Copy सीधी रखो, अच्छी रोशनी में, पूरा page frame में। सिर्फ़ copy की photo, चेहरा नहीं। Photo save नहीं होती, सिर्फ़ नतीजा report में जाता है।</span>}
       {res && !res.readable && <div className="card chalk">Photo साफ़ नहीं दिखी। Copy सीधी रखकर फिर से photo लो।</div>}
       {res && res.readable && (
