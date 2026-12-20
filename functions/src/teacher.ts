@@ -1,3 +1,4 @@
+import { needsOrientation, readMemory, teacherNotes, commitLesson } from './memory';
 // The teaching engine: the AI teacher that runs a class, reads a book page, and checks a copy.
 // Uses the Claude API. The key lives in Secret Manager (ANTHROPIC_API_KEY), never in the app.
 //
@@ -96,21 +97,17 @@ Ask the child to try first; give hints before answers. Keep the child doing some
 async function loadContext(uid: string, childId: string) {
   const db = getFirestore();
   const fam = db.doc(`families/${uid}`);
-  const [famSnap, childSnap, lessonsSnap] = await Promise.all([
+  const [famSnap, childSnap, memory] = await Promise.all([
     fam.get(),
     fam.collection('children').doc(childId).get(),
-    fam.collection('lessons').where('childId', '==', childId).get(), // small list; sorted below (no composite index needed)
+    readMemory(fam, childId),
   ]);
   if (!childSnap.exists) throw new HttpsError('not-found', 'Child not found.');
   const c = childSnap.data() as { name?: string; spoken?: string; cls?: number; medium?: string };
-  const lessons = lessonsSnap.docs
-    .map((d) => d.data() as { kind: string; summary?: string; profile?: Record<string, string>; topic?: string; endedAt?: { toMillis(): number } })
-    .sort((a, b) => (b.endedAt?.toMillis() ?? 0) - (a.endedAt?.toMillis() ?? 0))
-    .slice(0, 3);
   return {
     lang: (famSnap.data()?.lang as string) ?? 'hi-en',
     child: { name: String(c.name ?? 'बेटा').slice(0, 30), spoken: String(c.spoken ?? '').slice(0, 40), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
-    lessons,
+    memory,
   };
 }
 
@@ -147,11 +144,23 @@ async function teachTurn(req: CallableRequest) {
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
   const action = req.data?.action === 'end' ? 'end' : req.data?.action === 'start' ? 'start' : 'reply';
   const childId = typeof req.data?.childId === 'string' ? req.data.childId : '';
-  if (!childId) throw new HttpsError('invalid-argument', 'No child.');
-  await countTurn(uid);
+  if (!childId || childId.includes('/')) throw new HttpsError('invalid-argument', 'No child.');
+  const sessionId = req.data?.sessionId;
+  if (sessionId !== undefined && (typeof sessionId !== 'string' || !/^[a-zA-Z0-9_-]{12,80}$/.test(sessionId))) {
+    throw new HttpsError('invalid-argument', 'Invalid session');
+  }
+  if (action === 'end' && sessionId) {
+    const previous = await getFirestore().collection(`families/${uid}/lessons`).doc(sessionId).get();
+    if (previous.exists) {
+      const prior = previous.data()!;
+      if (prior.childId !== childId) throw new HttpsError('failed-precondition', 'Session mismatch');
+      return { summary: prior.summary, topic: prior.topic, summaryStatus: prior.summaryStatus };
+    }
+  }
+  if (action !== 'end') await countTurn(uid);
 
   const ctx = await loadContext(uid, childId);
-  const orientation = ctx.lessons.length === 0 || req.data?.kind === 'orientation';
+  const orientation = needsOrientation(ctx.memory);
   const subject = typeof req.data?.subject === 'string' ? req.data.subject.slice(0, 40) : '';
   const history = cleanHistory(req.data?.history);
   const message = typeof req.data?.message === 'string' ? req.data.message.slice(0, 600) : '';
@@ -163,9 +172,7 @@ async function teachTurn(req: CallableRequest) {
   const chapterId = typeof req.data?.chapterId === 'string' ? req.data.chapterId : '';
   const lesson = !orientation && bookId && chapterId ? await chapterBrief(client, uid, bookId, chapterId) : null;
 
-  const past = ctx.lessons
-    .map((l) => `- ${l.kind === 'orientation' ? 'Orientation' : l.topic ?? 'Class'}: ${l.summary ?? ''}${l.profile ? ` Profile: ${JSON.stringify(l.profile)}` : ''}`)
-    .join('\n');
+  const past = teacherNotes(ctx.memory);
   const system = `You are the warm, calm, patient home tutor in the "BSA Home Tutor" app.
 Student: ${ctx.child.name}${ctx.child.spoken ? ` (say and write the name exactly as "${ctx.child.spoken}")` : ''}, Class ${ctx.child.cls}, ${ctx.child.medium} medium.
 The child's words reach you through phone speech-to-text, which often misspells Indian names and words (e.g. मनविक or माणविक for मानविक). Never copy a misheard spelling of the child's name: always use ${ctx.child.spoken ? `"${ctx.child.spoken}"` : 'the saved name above'}. If a word looks garbled, guess the meaning from context instead of asking again and again. Short turns only: a small child is listening on a phone.
@@ -180,42 +187,51 @@ ${SAFETY}`;
   const convo: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role === 'teacher' ? 'assistant' : 'user', content: t.text }));
 
   if (action === 'end') {
-    // Summarise the class for the parent's report and the next class.
-    const res = await ask(() => client.messages.create({
-      model: MODEL_TALK,
-      max_tokens: 700,
-      system,
-      tools: [
-        {
-          name: 'class_summary',
-          description: 'Summary of this class for the parent and for the next class.',
-          input_schema: {
-            type: 'object',
-            properties: {
-              topic: { type: 'string', description: 'What was covered, a few words.' },
-              summary: { type: 'string', description: '2–3 plain sentences for the parent, in Hinglish.' },
-              stuckOn: { type: 'string', description: 'Where the child found it hard, or empty.' },
-              questionsAsked: { type: 'integer' },
-              selfSolved: { type: 'integer', description: 'Questions the child solved without hints.' },
-              profile: {
-                type: 'object',
-                description: 'Orientation only: what the teacher learned about the child.',
-                properties: {
-                  callMe: { type: 'string' }, likes: { type: 'string' }, favouriteSubject: { type: 'string' },
-                  hardSubject: { type: 'string' }, languageComfort: { type: 'string' },
+    // Keep provider calls outside Firestore transactions, including retries.
+    const summarise = async () => {
+      await countTurn(uid);
+      const res = await ask(() => client.messages.create({
+        model: MODEL_TALK,
+        max_tokens: 700,
+        system,
+        tools: [
+          {
+            name: 'class_summary',
+            description: 'Summary of this class for the parent and for the next class.',
+            input_schema: {
+              type: 'object',
+              properties: {
+                topic: { type: 'string', description: 'What was covered, a few words.' },
+                summary: { type: 'string', description: '2–3 plain sentences for the parent, in Hinglish.' },
+                nextStep: { type: 'string', description: 'One specific idea to revisit next time. Do not invent homework.' },
+                stuckOn: { type: 'string', description: 'Where the child found it hard, or empty.' },
+                questionsAsked: { type: 'integer' },
+                selfSolved: { type: 'integer', description: 'Questions the child solved without hints.' },
+                profile: {
+                  type: 'object',
+                  description: 'Orientation only: what the teacher learned about the child.',
+                  properties: {
+                    callMe: { type: 'string' }, likes: { type: 'string' }, favouriteSubject: { type: 'string' },
+                    hardSubject: { type: 'string' }, languageComfort: { type: 'string' },
+                  },
                 },
+                flag: { type: 'string', description: 'Only if the child said something a parent must know about their safety or wellbeing; else empty.' },
               },
-              flag: { type: 'string', description: 'Only if the child said something a parent must know about their safety or wellbeing; else empty.' },
+              required: ['topic', 'summary', 'nextStep', 'stuckOn', 'questionsAsked', 'selfSolved'],
             },
-            required: ['topic', 'summary', 'stuckOn', 'questionsAsked', 'selfSolved'],
           },
-        },
-      ],
-      tool_choice: { type: 'tool', name: 'class_summary' },
-      messages: endMessages(convo),
-    }));
-    const tool = res.content.find((b) => b.type === 'tool_use');
-    const s = (tool?.type === 'tool_use' ? tool.input : {}) as Record<string, unknown>;
+        ],
+        tool_choice: { type: 'tool', name: 'class_summary' },
+        messages: endMessages(convo),
+      }));
+      const result = toolInput(res);
+      if (typeof result.summary !== 'string' || !result.summary.trim()) throw new Error('Missing summary');
+      return result;
+    };
+    const s: Record<string, unknown> = await summarise().catch(() => {
+      console.warn('Class summary unavailable; saving attendance and topic only.');
+      return {};
+    });
     const doc = {
       childId,
       kind: orientation ? 'orientation' : 'class',
@@ -223,7 +239,9 @@ ${SAFETY}`;
       bookId: lesson ? bookId : null,
       chapterId: lesson ? chapterId : null,
       chapter: lesson ? `${lesson.book} · Ch ${lesson.no}: ${lesson.title}` : null,
-      topic: String(s.topic ?? ''),
+      topic: String(s.topic ?? lesson?.title ?? subject),
+      summaryStatus: s.summary ? 'ready' : 'unavailable',
+      nextStep: String(s.nextStep ?? '').slice(0, 180),
       summary: String(s.summary ?? ''),
       stuckOn: String(s.stuckOn ?? ''),
       questionsAsked: Number(s.questionsAsked ?? 0),
@@ -233,8 +251,8 @@ ${SAFETY}`;
       minutes,
       endedAt: FieldValue.serverTimestamp(),
     };
-    await getFirestore().collection(`families/${uid}/lessons`).add(doc);
-    return { summary: doc.summary, topic: doc.topic };
+    const saved = await commitLesson(getFirestore().doc(`families/${uid}`), ctx.memory, doc, sessionId);
+    return { summary: saved.summary, topic: saved.topic, summaryStatus: saved.summaryStatus };
   }
 
   // A teacher turn.

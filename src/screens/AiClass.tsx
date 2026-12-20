@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, useToast } from '../components';
 import { go } from '../router';
-import { useActiveChild, useStore, todayISO, classesOn } from '../store';
+import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, sayText, stopVoice } from '../voice';
 import { endClass, hasLessons, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters } from '../library';
@@ -16,6 +16,10 @@ type Plan = { bookId?: string; chapterId?: string; label: string };
 
 // Before class: pick today's subject (book) and chapter. A child's very first class is always the orientation.
 export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => void }) {
+  const child = useActiveChild();
+  return <ChildClass key={JSON.stringify([cloud?.auth.currentUser?.uid, child?.id])} onUnavailable={onUnavailable} />;
+}
+function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void }) {
   const child = useActiveChild();
   const [first, setFirst] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -87,7 +91,10 @@ function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick
 
 function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) => void; plan: Plan }) {
   const child = useActiveChild();
-  const { actions, state } = useStore();
+  const { state } = useStore();
+  const [sessionId] = useState(() => crypto.randomUUID());
+  const active = useRef(false);
+  const closing = useRef(false);
   const toast = useToast();
   const hindi = state.family?.lang !== 'en';
   const voiceLang = hindi ? 'hi-IN' : 'en-IN';
@@ -113,21 +120,31 @@ function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) =
     const t = setInterval(() => setSecs((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [paused]);
-  useEffect(() => () => { stopVoice(); rec.current?.abort(); }, []);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      window.clearTimeout(listenTimer.current);
+      stopVoice();
+      rec.current?.abort();
+    };
+  }, []);
 
   // One teacher turn: send what the child said/showed, show and speak the reply.
   const step = async (action: 'start' | 'reply', message?: string, image?: string) => {
-    if (!child || busy) return;
+    if (!active.current || closing.current || !child || busy) return;
     setBusy(true);
     stopVoice();
     setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
     try {
-      const t = await teacherTurn({ action, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId });
+      const t = await teacherTurn({ action, sessionId, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId });
+      if (!active.current || closing.current) return;
       setTurn(t);
       setHistory([...sent, { role: 'teacher', text: t.say }]);
       if (t.say) void sayText(t.say, voiceLang);
     } catch (e) {
+      if (!active.current) return;
       const err = e as { code?: string; message?: string };
       const code = err.code ?? '';
       console.warn('teach failed', code, err.message);
@@ -170,7 +187,12 @@ function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) =
   };
 
   const end = async () => {
-    if (saving) return;
+    if (saving || closing.current || busy) return;
+    if (!history.some(t => t.role === 'child')) {
+      go('home');
+      return;
+    }
+    closing.current = true;
     setSaving(true);
     stopVoice();
     rec.current?.abort();
@@ -178,12 +200,14 @@ function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) =
     const already = classesOn(state, child.id, todayISO()) > 0;
     const counts = minutes >= state.presentMinutes;
     try {
-      await actions.addSession(child.id, minutes);
-      // The class summary for the report and the next class; don't block on it.
-      if (history.length > 1) void endClass({ childId: child.id, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId }).catch(() => undefined);
-      toast.show(!counts ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.` : already ? 'Extra class saved · well done!' : 'Class saved · attendance marked for today');
-      setTimeout(() => go('home'), 1200);
+      const result = await endClass({ childId: child.id, sessionId, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId });
+      if (!active.current) return;
+      if (result.summaryStatus === 'unavailable') toast.show('Class saved. AI summary unavailable.');
+      else toast.show(!counts ? `Class saved (${minutes} min). Attendance needs ${state.presentMinutes} min.` : already ? 'Extra class saved · well done!' : 'Class saved · attendance marked for today');
+      setTimeout(() => { if (active.current) go('home'); }, 1500);
     } catch {
+      closing.current = false;
+      if (!active.current) return;
       toast.show('Could not save. Check the internet and press End again.');
       setSaving(false);
     }
@@ -283,7 +307,7 @@ function AiClassRun({ onUnavailable, plan }: { onUnavailable: (reason: string) =
           <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
         </button>
         <span style={{ width: 56 }} />
-        <button onClick={end} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>End</button>
+        <button disabled={busy || saving} onClick={end} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
       {toast.node}
     </div>

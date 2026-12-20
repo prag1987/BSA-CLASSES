@@ -26,12 +26,12 @@ function fn<I, O>(name: string) {
   return httpsCallable<I, O>(getFunctions(cloud.app, 'asia-south1'), name, { timeout: 310000 });
 }
 
-export async function teacherTurn(input: { action: 'start' | 'reply'; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
+export async function teacherTurn(input: { action: 'start' | 'reply'; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input, TeacherTurn>('teach')(input)).data;
 }
 
-export async function endClass(input: { childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
-  return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string }>('teach')({ ...input, action: 'end' })).data;
+export async function endClass(input: { sessionId: string; childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
+  return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string; summaryStatus: string }>('teach')({ ...input, action: 'end' })).data;
 }
 
 export async function checkCopy(input: { childId: string; images: string[] }) {
