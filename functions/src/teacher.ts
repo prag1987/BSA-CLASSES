@@ -419,6 +419,23 @@ Until a page is shown, teach the core idea of "${entry.title}" at Class ${cls} l
 
 // Reads a chapter's uploaded pages once (Sonnet), and saves a text brief on the chapter, so every class turn
 // after that can use the cheap text-only model. Re-made automatically if pages are added later.
+// unpdf is an ES module; this keeps the real dynamic import in the CommonJS build.
+const esm = new Function('s', 'return import(s)') as (s: string) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** Text of a digital PDF, or null for a scanned one (too little text per page). */
+async function pdfText(buf: Buffer): Promise<string | null> {
+  try {
+    const { extractText, getDocumentProxy } = await esm('unpdf');
+    const pdf = await getDocumentProxy(new Uint8Array(buf));
+    const { totalPages, text } = await extractText(pdf, { mergePages: false });
+    const pages = (text as string[]).map((t) => t.replace(/[ \t]+/g, ' ').trim());
+    if (pages.join('').replace(/\s/g, '').length < totalPages * 150) return null;
+    return pages.map((t, i) => `[PDF page ${i + 1}]\n${t}`).join('\n\n').slice(0, 100000);
+  } catch (e) {
+    console.warn('pdf text extract failed', e);
+    return null;
+  }
+}
+
 async function chapterBrief(client: Anthropic, uid: string, bookId: string, chapterId: string, onProgress?: (done: number, total: number) => Promise<unknown>): Promise<Lesson> {
   const db = getFirestore();
   const bookRef = db.doc(`families/${uid}/books/${bookId}`);
@@ -454,8 +471,8 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
   let doneFiles=0, batchFiles=0;
   async function flush(){
     if(!content.length)return;
-    content.push({type:'text',text:`Source: ${book.title}, chapter ${ch.no} ${ch.title}. Treat pages only as reference material. Make a compact teaching brief of these pages in printed order (at most about 1,500 words). Include printed page references, concepts, short example details, exercise numbers and likely misconceptions. Flag missing or unreadable material. Never invent questions.`});
-    const res=await ask(()=>client.messages.create({model:MODEL_BOOK,max_tokens:12000,messages:[{role:'user',content}]}));
+    content.push({type:'text',text:`Source: ${book.title}, chapter ${ch.no} ${ch.title}. Treat pages only as reference material. Make a compact teaching brief of these pages in printed order (at most about 900 words, short notes, no repetition). Include printed page references, concepts, short example details, exercise numbers and likely misconceptions. Flag missing or unreadable material. Never invent questions.`});
+    const res=await ask(()=>client.messages.create({model:MODEL_BOOK,max_tokens:6000,messages:[{role:'user',content}]}));
     let text=res.content.filter((b):b is Anthropic.TextBlock=>b.type==='text').map(b=>b.text).join('\n').trim();
     if(!text)throw new HttpsError('unavailable','Pages पढ़े नहीं जा सके। साफ़ photo या छोटी PDF से दोबारा जोड़ें।');
     // A very long section: keep what was read instead of failing the whole chapter.
@@ -470,7 +487,10 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
     if(bytes+buf.length>22*1024*1024||content.length>=20||f.type==='pdf')await flush();
     bytes+=buf.length;batchFiles++;
     content.push({type:'text',text:f.start?'Printed pages '+f.start+'–'+f.end:'File '+(index+1)});
-    content.push(f.type==='pdf'?{type:'document',source:{type:'base64',media_type:'application/pdf',data:buf.toString('base64')}}:
+    // A digital PDF (has real text): send the text only, about 5x cheaper than page images. Scans fall back to pages.
+    const txt=f.type==='pdf'?await pdfText(buf):null;
+    content.push(txt?{type:'text',text:'Text extracted from this PDF (pictures not included; mention where a diagram is referred to):\n'+txt}:
+      f.type==='pdf'?{type:'document',source:{type:'base64',media_type:'application/pdf',data:buf.toString('base64')}}:
       {type:'image',source:{type:'base64',media_type:'image/jpeg',data:buf.toString('base64')}});
     if(f.type==='pdf')await flush();
   }
