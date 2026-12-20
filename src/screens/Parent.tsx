@@ -1,6 +1,7 @@
 import { AcademicReport } from '../learning';
 import { LibraryLive } from './LibraryLive';
 import { enablePush } from '../notify';
+import { SetupChecklist } from './Settings';
 import { useState } from 'react';
 import { ChildChips, Doodles, Icon, Medal, Toggle, badgeFor, useToast } from '../components';
 import { go } from '../router';
@@ -19,10 +20,11 @@ const PARENT_TABS = [
   { to: 'report', label: 'Report', icon: 'chart' as const },
   { to: 'timing', label: 'Study time', icon: 'clock' as const },
   { to: 'library', label: 'Books', icon: 'upload' as const },
+  { to: 'settings', label: 'Settings', icon: 'gear' as const },
 ];
 
 /** Parent Zone header: back to the student side, title, and a labelled tab row. */
-function ParentHeader({ title, current }: { title: string; current: string }) {
+export function ParentHeader({ title, current }: { title: string; current: string }) {
   return (
     <>
       <div className="row" style={{ gap: 10 }}>
@@ -32,12 +34,12 @@ function ParentHeader({ title, current }: { title: string; current: string }) {
           <h1 style={{ fontSize: 20 }}>{title}</h1>
         </div>
       </div>
-      <nav aria-label="Parent Zone" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, padding: 4, borderRadius: 18, background: 'var(--navy-card)' }}>
+      <nav aria-label="Parent Zone" style={{ display: 'grid', gridTemplateColumns: `repeat(${PARENT_TABS.length}, minmax(0, 1fr))`, gap: 4, padding: 4, borderRadius: 18, background: 'var(--navy-card)' }}>
         {PARENT_TABS.map((t) => {
           const on = t.to === current;
           return (
             <a key={t.to} href={`#/${t.to}`} aria-current={on ? 'page' : undefined}
-              style={{ height: 54, borderRadius: 14, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 11, fontWeight: 700, background: on ? 'var(--blue)' : 'transparent', color: on ? '#fff' : 'var(--muted)', boxShadow: on ? '0 3px 0 var(--orange)' : 'none' }}>
+              style={{ height: 54, borderRadius: 14, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 10.5, minWidth: 0, whiteSpace: 'nowrap', fontWeight: 700, background: on ? 'var(--blue)' : 'transparent', color: on ? '#fff' : 'var(--muted)', boxShadow: on ? '0 3px 0 var(--orange)' : 'none' }}>
               <Icon name={t.icon} size={20} color={on ? '#fff' : 'var(--muted)'} />
               {t.label}
             </a>
@@ -80,6 +82,7 @@ export function Attendance() {
     <div className="screen navy">
       <Doodles opacity={0.06} />
       <ParentHeader title="Attendance" current="parent" />
+      <SetupChecklist />
       <ChildChips value={id} onChange={setId} />
       <div className="card hot row" style={{ gap: 14, padding: '14px 16px' }}>
         <span style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--orange-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name="calendar" color="var(--ink)" /></span>
@@ -155,18 +158,14 @@ function PushButton() {
 }
 
 // How the teacher says the child's name (speech recognition and the voice can get Indian names wrong).
-function SpokenName({ childId, name, spoken, onSave }: { childId: string; name: string; spoken: string; onSave: (v: string) => Promise<void> }) {
-  const [v, setV] = useState(spoken);
+function SpokenName({ childId, name, value, onChange }: { childId: string; name: string; value: string; onChange: (v: string) => void }) {
   const id = `spoken-${childId}`;
   return (
     <div className="card col" style={{ gap: 8, padding: 16 }}>
       <label htmlFor={id} style={{ fontSize: 14, fontWeight: 700 }}>Teacher {name} को कैसे बुलाए?</label>
       <span className="small muted">हिंदी में सही उच्चारण लिखो, जैसे मानविक। Teacher यही नाम बोलेगी और लिखेगी।</span>
-      <div className="row" style={{ gap: 8 }}>
-        <input id={id} value={v} onChange={(e) => setV(e.target.value)} placeholder="जैसे: मानविक" maxLength={40} autoComplete="off"
-          style={{ flex: 1, height: 48, borderRadius: 14, border: '1px solid rgba(255,255,255,0.25)', padding: '0 14px', fontSize: 16, background: 'rgba(255,255,255,0.08)', color: 'inherit' }} />
-        <button className="btn primary" style={{ width: 'auto', height: 48, padding: '0 18px', fontSize: 14 }} disabled={v.trim() === spoken.trim()} onClick={() => onSave(v)}>Save</button>
-      </div>
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="जैसे: मानविक" maxLength={40} autoComplete="off"
+        style={{ width: '100%', minWidth: 0, height: 48, borderRadius: 14, border: '1px solid rgba(255,255,255,0.25)', padding: '0 14px', fontSize: 16, background: 'rgba(255,255,255,0.08)', color: 'inherit' }} />
     </div>
   );
 }
@@ -181,14 +180,33 @@ function NoChildren() {
 }
 
 export function Timing() {
-  const { state, actions } = useStore();
   const { child, id, setId } = useParentChild();
+  if (!child) return <NoChildren />;
+  return <TimingForm key={child.id} childId={child.id} id={id} setId={setId} />;
+}
+
+function TimingForm({ childId, id, setId }: { childId: string; id: string | null; setId: (id: string) => void }) {
+  const { state, actions } = useStore();
   const toast = useToast();
   const [newDate, setNewDate] = useState('');
   const [newName, setNewName] = useState('');
-  if (!child) return <NoChildren />;
-  const t = timingOf(state, child);
-  const set = (patch: Partial<typeof t>) => actions.setTiming(child.id, { ...t, ...patch });
+  const child = state.children.find((c) => c.id === childId)!;
+  const saved = timingOf(state, child);
+  const [t, setT] = useState(saved);
+  const [spoken, setSpoken] = useState(child.spoken ?? '');
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<typeof t>) => setT((x) => ({ ...x, ...patch }));
+  const dirty = JSON.stringify(t) !== JSON.stringify(saved) || spoken.trim() !== (child.spoken ?? '').trim();
+  const save = async () => {
+    setBusy(true);
+    try {
+      await actions.setTiming(child.id, t);
+      if (spoken.trim() !== (child.spoken ?? '').trim()) await actions.setSpokenName(child.id, spoken);
+      toast.show(`Saved for ${child.name} ✓`);
+    } catch {
+      toast.show('Save नहीं हुआ, internet check करो');
+    } finally { setBusy(false); }
+  };
   const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   return (
     <div className="screen navy">
@@ -207,7 +225,7 @@ export function Timing() {
           ))}
         </div>
       </div>
-      <SpokenName key={child.id} childId={child.id} name={child.name} spoken={child.spoken ?? ''} onSave={async (v) => { await actions.setSpokenName(child.id, v); toast.show('नाम save हो गया'); }} />
+      <SpokenName childId={child.id} name={child.name} value={spoken} onChange={setSpoken} />
       <div className="card col" style={{ gap: 12, padding: 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Study days</span><span className="small muted">Tap to set weekly off</span></div>
         <div role="group" aria-label="Study days" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
@@ -223,6 +241,7 @@ export function Timing() {
       </div>
       <div className="card col" style={{ gap: 10, padding: 16 }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>Holidays &amp; monthly offs (all children)</span>
+        <span className="small muted">Holiday add/remove तुरंत save होता है।</span>
         {state.holidays.map((h) => (
           <div key={h.date} className="row" style={{ gap: 12, padding: '8px 10px', borderRadius: 14, background: '#2A2F72' }}>
             <span style={{ width: 44, height: 40, borderRadius: 12, background: 'var(--purple)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
@@ -244,7 +263,11 @@ export function Timing() {
           </button>
         </div>
       </div>
-      <button className="btn primary spacer" onClick={() => { toast.show(`Saved for ${child.name}`); setTimeout(() => go('parent'), 700); }}>Save for {child.name}</button>
+      <div className="spacer" style={{ position: 'sticky', bottom: 12, zIndex: 5 }}>
+        <button className="btn primary" disabled={!dirty || busy} onClick={save} style={{ width: '100%' }}>
+          {busy ? 'Saving…' : dirty ? `Save for ${child.name}` : 'Saved ✓'}
+        </button>
+      </div>
       {toast.node}
     </div>
   );

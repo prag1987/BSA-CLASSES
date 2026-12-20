@@ -6,9 +6,10 @@ import { Welcome, Login, ParentSetup, AddChild } from './screens/Onboarding';
 import { Who, StudentHome, Classroom, Books } from './screens/Student';
 import { CopyCheck, WeeklyTests, ExamPrep } from './screens/Practice';
 import { Attendance, Timing, ReportCard, BookLibrary } from './screens/Parent';
+import { Settings } from './screens/Settings';
 
 // Parent Zone screens need the PIN; opening them by link also asks for it.
-const PARENT_ROUTES = ['parent', 'timing', 'report', 'library', 'add-child'];
+const PARENT_ROUTES = ['parent', 'timing', 'report', 'library', 'settings', 'add-child'];
 
 export default function App() {
   const route = useRoute();
@@ -81,6 +82,7 @@ export default function App() {
     timing: <Timing />,
     report: <ReportCard />,
     library: <BookLibrary />,
+    settings: <Settings />,
   };
   return <>{screens[route] ?? <Welcome />}</>;
 }

@@ -4,8 +4,9 @@ import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } 
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
 import { CLASS3_BOOKS } from '../data';
-import { HomeworkLink } from '../learning';
+import { HomeworkLink, useLearning } from '../learning';
 import { AiClass } from './AiClass';
+import { BooksLive } from './TestsLive';
 
 export function Who() {
   const { state, actions } = useStore();
@@ -114,28 +115,49 @@ export function StudentHome() {
         <a href="#/tests" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Weekly test</span><span className="small" style={{ color: 'var(--peach)' }}>One subject a day</span></a>
         <a href="#/exam" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Exam prep</span><span className="small" style={{ color: 'var(--peach)' }}>Revise · mock · mistakes</span></a>
       </div>
-      <div className="grid3">
-        {[
-          { to: 'copy', label: 'Diary photo', icon: 'diary' as const, bg: 'var(--blue)', fg: '#fff', sh: 'var(--blue-deep)' },
-          { to: 'copy', label: 'Show copy', icon: 'camera' as const, bg: 'var(--chalk)', fg: 'var(--green)', sh: '#a9b8ae' },
-          { to: 'books', label: 'My books', icon: 'book' as const, bg: 'var(--peach)', fg: 'var(--ink)', sh: '#c9733f' },
-        ].map((t) => (
-          <a key={t.label} href={`#/${t.to}`} style={{ height: 104, borderRadius: 20, background: t.bg, color: t.fg, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: `0 5px 0 ${t.sh}`, fontSize: 13, fontWeight: 700 }}>
-            <Icon name={t.icon} size={28} color={t.fg} stroke={2} />{t.label}
-          </a>
-        ))}
-      </div>
+      <HomeTiles childId={child.id} />
+    </div>
+  );
+}
+
+function HomeTiles({ childId }: { childId: string }) {
+  const { data } = useLearning(childId);
+  const pending = data?.homework.filter((t) => t.status !== 'complete').length ?? 0;
+  const tiles = [
+    { to: 'copy', label: 'Check copy', sub: pending ? `${pending} homework baaki` : 'Copy ki photo dikhao', icon: 'camera' as const, bg: 'var(--blue)', fg: '#fff', sh: 'var(--blue-deep)', badge: pending },
+    { to: 'books', label: 'My books', sub: 'Chapters dekho', icon: 'book' as const, bg: 'var(--peach)', fg: 'var(--ink)', sh: '#c9733f', badge: 0 },
+  ];
+  return (
+    <div className="grid2" style={{ gap: 10 }}>
+      {tiles.map((t) => (
+        <a key={t.label} href={`#/${t.to}`} aria-label={`${t.label}${t.badge ? `, ${t.badge} homework pending` : ''}`}
+          style={{ position: 'relative', minHeight: 104, borderRadius: 20, background: t.bg, color: t.fg, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: `0 5px 0 ${t.sh}`, padding: '10px 8px', textAlign: 'center' }}>
+          {t.badge > 0 && <span aria-hidden="true" style={{ position: 'absolute', top: 8, right: 10, minWidth: 24, height: 24, borderRadius: 12, background: 'var(--orange)', color: '#fff', font: '800 13px var(--font)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 6px' }}>{t.badge}</span>}
+          <Icon name={t.icon} size={28} color={t.fg} stroke={2} />
+          <span style={{ fontSize: 15, fontWeight: 800 }}>{t.label}</span>
+          <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>{t.sub}</span>
+        </a>
+      ))}
     </div>
   );
 }
 
 export function Classroom() {
   const { state } = useStore();
-  const [aiOff, setAiOff] = useState(false);
-  // Cloud mode: the AI teacher runs the class. If the engine isn't deployed yet, fall back to the demo lesson.
   const [reason, setReason] = useState('');
-  if (state.mode === 'cloud' && !aiOff) return <AiClass onUnavailable={(r) => { setReason(r); setAiOff(true); }} />;
-  return <DemoClassroom notice={aiOff ? `AI teacher शुरू नहीं हो पाई: ${reason}. तब तक demo class।` : undefined} />;
+  // Cloud mode: the AI teacher always runs the class (no demo). Local prototype mode keeps the demo lesson.
+  if (state.mode === 'cloud') {
+    if (reason) return (
+      <div className="screen green" style={{ justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+        <h2 style={{ fontSize: 20 }}>Class shuru nahi hui</h2>
+        <p role="alert" style={{ margin: 0 }}>{reason}</p>
+        <button className="btn primary" onClick={() => setReason('')}>↻ Phir try karo</button>
+        <button className="btn chalk" onClick={() => go('home')}>Home</button>
+      </div>
+    );
+    return <AiClass onUnavailable={setReason} />;
+  }
+  return <DemoClassroom />;
 }
 
 function DemoClassroom({ notice }: { notice?: string }) {
@@ -283,6 +305,12 @@ function DemoClassroom({ notice }: { notice?: string }) {
 }
 
 export function Books() {
+  const { state } = useStore();
+  if (state.mode === 'cloud') return <BooksLive />;
+  return <BooksSample />;
+}
+
+function BooksSample() {
   const child = useActiveChild();
   const [subject, setSubject] = useState('Maths');
   const [book, setBook] = useState(0);

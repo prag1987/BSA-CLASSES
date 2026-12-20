@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type Auth } from 'firebase/auth';
-import { addDoc, collection, doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config';
 
 // ---------- Types ----------
@@ -60,6 +60,9 @@ export type Actions = {
   saveFamily(f: FamilyInput): Promise<void>;
   checkPin(pin: string): Promise<boolean>;
   addChild(c: ChildInput): Promise<string>;
+  updateChild(childId: string, patch: Partial<ChildInput>): Promise<void>;
+  removeChild(childId: string): Promise<void>;
+  logout(): Promise<void>;
   setActiveChild(id: string): void;
   setTiming(childId: string, t: Timing): Promise<void>;
   setSpokenName(childId: string, spoken: string): Promise<void>;
@@ -324,6 +327,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setDevice((d) => ({ ...d, activeChildId: d.activeChildId ?? id }));
         return id;
+      },
+      async updateChild(childId, patch) {
+        if (!cloud) {
+          setLocal((l) => ({ ...l, children: l.children.map((c) => (c.id === childId ? { ...c, ...patch } : c)) }));
+          return;
+        }
+        await updateDoc(doc(famRef(), 'children', childId), patch);
+      },
+      async removeChild(childId) {
+        // Removes the child from the app. Class records (sessions/lessons) stay in the family's data.
+        if (!cloud) setLocal((l) => ({ ...l, children: l.children.filter((c) => c.id !== childId) }));
+        else await deleteDoc(doc(famRef(), 'children', childId));
+        setDevice((d) => ({ ...d, activeChildId: d.activeChildId === childId ? null : d.activeChildId }));
+      },
+      async logout() {
+        setDevice((d) => ({ ...d, activeChildId: null }));
+        if (!cloud) {
+          setLocal((l) => ({ ...l, loggedIn: false }));
+          return;
+        }
+        await signOut(cloud.auth);
       },
       async setTiming(childId, t) {
         if (!cloud) {

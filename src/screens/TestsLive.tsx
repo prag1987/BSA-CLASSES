@@ -24,10 +24,10 @@ function useLessons(childId?: string) {
   return rows;
 }
 
-type Pick = { book: BookDoc; no: number; title: string; chapterId?: string };
+export type Pick = { book: BookDoc; no: number; title: string; chapterId?: string };
 
 /** Book → chapter(s) picker. Chapters come from uploads and from the book's Index. */
-function ChapterPicker({ cls, multi, onPick }: { cls: number; multi?: boolean; onPick: (p: Pick[]) => void }) {
+export function ChapterPicker({ cls, multi, onPick }: { cls: number; multi?: boolean; onPick: (p: Pick[]) => void }) {
   const books = useBooks(cls);
   const [bookId, setBookId] = useState<string | null>(null);
   const chapters = useChapters(bookId);
@@ -155,6 +155,24 @@ export function ExamPrepLive() {
           </>
         ) : <span className="small" style={{ color: '#3D5C4F' }}>Copy check aur classes se galtiyan yahan aayengi.</span>}
       </div>
+    </div>
+  );
+}
+
+/** Student "My books" in cloud mode: the family's uploaded books for this class; tap a chapter to study it now. */
+export function BooksLive() {
+  const child = useActiveChild();
+  if (!child) { go('who'); return null; }
+  const study = (p: Pick[]) => {
+    const x = p[0];
+    nextClass.plan = { mode: 'class', label: `${x.book.subject} · Ch ${x.no}: ${x.title}`, bookId: x.book.id, ...(x.chapterId ? { chapterId: x.chapterId } : { contentsNo: x.no }) };
+    go('classroom');
+  };
+  return (
+    <div className="screen green">
+      <Doodles opacity={0.1} />
+      <Header back="home" title="My books" sub={`Class ${child.cls} · chapter chuno, teacher wahi padhayegi`} />
+      <ChapterPicker cls={child.cls} onPick={study} />
     </div>
   );
 }

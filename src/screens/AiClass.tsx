@@ -138,6 +138,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [secs, setSecs] = useState(saved?.seconds ?? 0);
   const [saving, setSaving] = useState(false);
   const [speaking, setSpeakingState] = useState(false);
+  const [startError, setStartError] = useState('');
+  const [confirmEnd, setConfirmEnd] = useState(false);
   useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
   const listenTimer = useRef<number | undefined>(undefined);
@@ -164,6 +166,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const step = async (action: 'start' | 'reply', message?: string, image?: string, help=false) => {
     if (!active.current || closing.current || !child || busy || paused) return;
     setBusy(true);
+    if (action === 'start') setStartError('');
     stopVoice();
     setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
@@ -182,7 +185,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       const code = err.code ?? '';
       console.warn('teach failed', code, err.message);
       if (code.includes('aborted')) location.reload();
-      else if (action === 'start') { toast.show('Could not start. Check connection and retry.'); setTimeout(()=>{if(active.current) go('home');},1800); }
+      else if (action === 'start') setStartError(code.includes('resource-exhausted') ? 'Aaj ki class limit poori ho gayi. Kal phir milte hain!' : code.includes('unavailable') || code.includes('deadline') || code.includes('internal') ? 'Teacher tak pahunch nahi paye. Internet check karo aur phir try karo.' : err.message && code.includes('failed-precondition') ? err.message : 'Class shuru nahi ho payi. Thodi der baad phir try karo.');
       else toast.show(code.includes('resource-exhausted') ? 'आज की class limit पूरी हो गई' : err.message && code.includes('failed-precondition') ? err.message : 'Teacher तक पहुँच नहीं पाए। Internet देखो और फिर try करो।');
     } finally {
       setBusy(false);
@@ -270,6 +273,17 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       setSaving(false);
     }
   };
+
+  if (startError && !turn) return (
+    <div className="screen green" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+      <span aria-hidden="true" style={{ fontSize: 44 }}>😕</span>
+      <h2 style={{ fontSize: 20 }}>Class shuru nahi hui</h2>
+      <p role="alert" style={{ fontSize: 15, lineHeight: 1.5, margin: 0 }}>{startError}</p>
+      <span className="small muted">{plan.label}</span>
+      <button className="btn primary" disabled={busy} onClick={() => void step('start')}>{busy ? 'Try kar rahe hain…' : '↻ Phir try karo'}</button>
+      <button className="btn chalk" onClick={() => go('home')}>Home</button>
+    </div>
+  );
 
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
@@ -378,8 +392,22 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
         </button>
         <span style={{ width: 56 }} />
-        <button disabled={busy || saving} onClick={end} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
+        <button disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
+      {confirmEnd && (() => {
+        const m = Math.floor(secs / 60);
+        const short = m < state.presentMinutes;
+        return (
+          <div role="dialog" aria-modal="true" aria-labelledby="end-title" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setConfirmEnd(false)}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', color: 'var(--green)', borderRadius: '24px 24px 0 0', padding: '20px 18px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <span id="end-title" className="display" style={{ fontSize: 19, fontWeight: 900 }}>Class khatam karein?</span>
+              <span style={{ fontSize: 14, lineHeight: 1.5 }}>{m} min ho gaye.{short ? ` Attendance ke liye ${state.presentMinutes} min chahiye, abhi ${state.presentMinutes - m} min aur.` : ' Attendance lag jayegi ✓'}</span>
+              <button className="btn primary" autoFocus onClick={() => setConfirmEnd(false)}>Class jaari rakho</button>
+              <button className="btn" style={{ background: '#C9302C', color: '#fff' }} onClick={() => { setConfirmEnd(false); void end(); }}>Haan, khatam karo</button>
+            </div>
+          </div>
+        );
+      })()}
       {toast.node}
     </div>
   );
