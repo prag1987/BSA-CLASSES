@@ -5,3 +5,4 @@ initializeApp();
 export { speak } from './voice';
 export { teach, checkCopy, readPages, readContents, prepareChapter } from './teacher';
 export { missedClassCheck } from './alerts';
+export { moveChapter } from './books';

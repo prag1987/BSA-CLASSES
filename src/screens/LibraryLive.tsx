@@ -5,7 +5,7 @@ import { ChildChips, Icon, useToast } from '../components';
 import { useStore } from '../store';
 import { CLASS3_BOOKS } from '../data';
 import { gaps, mergePages } from '../bookPages';
-import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, type BookDoc, type ChapterDoc } from '../library';
+import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, useAllBooks, moveChapter, type BookDoc, type ChapterDoc } from '../library';
 
 const MAX_FILES = 30;
 const MAX_PDF_MB = 22;
@@ -132,7 +132,7 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
               {book.contents.map((e) => {
                 const c = uploaded.get(e.no);
                 return c ? (
-                  <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />
+                  <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} notify={toast.show} />
                 ) : (
                   <div key={e.no} className="row" style={{ minHeight: 50, borderRadius: 12, background: 'rgba(255,255,255,0.04)', boxShadow: 'inset 0 0 0 1px var(--navy-line)', gap: 10, padding: '6px 6px 6px 12px' }}>
                     <span className="display" style={{ fontWeight: 800, fontSize: 13, width: 44, flex: 'none', color: '#FF8A57' }}>Ch {e.no}</span>
@@ -142,7 +142,7 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
                 );
               })}
               {(chapters ?? []).filter((c) => !book.contents!.some((e) => e.no === c.no)).map((c) => (
-                <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />
+                <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} notify={toast.show} />
               ))}
             </div>
           ) : chapters.length === 0 ? (
@@ -150,7 +150,7 @@ function BookView({ book, onBack }: { book: BookDoc; onBack: () => void }) {
           ) : (
             <div className="col" style={{ gap: 6 }}>
               {chapters.map((c) => (
-                <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />
+                <ChapterRow key={c.id + c.files.map((f) => f.path).join()} bookId={book.id} ch={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} notify={toast.show} />
               ))}
             </div>
           )}
@@ -441,9 +441,67 @@ function BriefBadge({ ch }: { ch: ChapterDoc }) {
   return <span title={ch.briefStatus === 'error' ? ch.briefError : undefined} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: look[0], color: '#fff', whiteSpace: 'nowrap' }}>{look[1]}</span>;
 }
 
-function ChapterRow({ bookId, ch, open, onToggle }: { bookId: string; ch: ChapterDoc; open: boolean; onToggle: () => void }) {
+function MoveChapter({ bookId, ch, onDone }: { bookId: string; ch: ChapterDoc; onDone: (msg?: string) => void }) {
+  const books = useAllBooks();
+  const [to, setTo] = useState(bookId);
+  const [no, setNo] = useState(String(ch.no));
+  const [title, setTitle] = useState(ch.title);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const target = books?.find((b) => b.id === to);
+  const changed = to !== bookId || Number(no) !== ch.no || title.trim() !== ch.title;
+  const input = { height: 44, borderRadius: 12, border: '1px solid rgba(255,255,255,0.25)', padding: '0 10px', fontSize: 15, background: 'rgba(255,255,255,0.08)', color: '#fff', minWidth: 0 } as const;
+  const submit = async () => {
+    setBusy(true); setErr('');
+    try {
+      await moveChapter(bookId, ch.id, to, Number(no), title.trim());
+      onDone(to === bookId ? `Ch ${no} update हो गया ✓` : `Ch ${no} "${target?.title}" में चला गया ✓`);
+    } catch (e) {
+      const m = (e as { message?: string }).message ?? '';
+      setErr(/not-found|internal|NOT_FOUND/i.test(m) && !/[\u0900-\u097F]/.test(m) ? 'Move नहीं हो पाया। Server update बाकी हो सकता है, थोड़ी देर बाद try करो।' : m || 'Move नहीं हो पाया');
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className="col" style={{ gap: 8, padding: 12, borderRadius: 12, background: '#2A2F72' }}>
+      <span style={{ fontSize: 14, fontWeight: 800 }}>Chapter सही book में भेजो</span>
+      <label className="small" htmlFor={`mv-b-${ch.id}`} style={{ fontWeight: 700 }}>किस book में?</label>
+      {books === null ? <span className="small muted">Loading…</span> : (
+        <select id={`mv-b-${ch.id}`} value={to} onChange={(e) => setTo(e.target.value)} style={{ ...input, width: '100%' }}>
+          {books.map((b) => <option key={b.id} value={b.id} style={{ color: '#000' }}>Class {b.cls} · {b.subject} · {b.title}{b.id === bookId ? ' (अभी यहाँ)' : ''}</option>)}
+        </select>
+      )}
+      <div className="row" style={{ gap: 8 }}>
+        <span className="col" style={{ gap: 4, width: 90, flex: 'none' }}>
+          <label className="small" htmlFor={`mv-n-${ch.id}`} style={{ fontWeight: 700 }}>Chapter no.</label>
+          <input id={`mv-n-${ch.id}`} type="number" inputMode="numeric" min={1} max={99} value={no} onChange={(e) => setNo(e.target.value)} style={input} />
+        </span>
+        <span className="col grow" style={{ gap: 4, minWidth: 0 }}>
+          <label className="small" htmlFor={`mv-t-${ch.id}`} style={{ fontWeight: 700 }}>Chapter का नाम</label>
+          <input id={`mv-t-${ch.id}`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} style={input} />
+        </span>
+      </div>
+      {target && target.contents?.length ? (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {target.contents.slice(0, 30).map((e) => (
+            <button key={e.no} type="button" onClick={() => { setNo(String(e.no)); setTitle(e.title); }}
+              style={{ border: 0, borderRadius: 999, padding: '4px 10px', fontSize: 12, fontWeight: 600, background: Number(no) === e.no ? 'var(--orange)' : 'rgba(255,255,255,0.1)', color: Number(no) === e.no ? 'var(--ink)' : '#fff' }}>Ch {e.no}</button>
+          ))}
+        </div>
+      ) : null}
+      <span className="small muted">Pages दोबारा upload नहीं करने पड़ेंगे। Teacher के notes भी साथ जाएँगे।</span>
+      {err && <span role="alert" className="note">{err}</span>}
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" style={{ height: 44, flex: 1, background: 'transparent', color: '#fff', boxShadow: 'inset 0 0 0 2px var(--navy-line)', fontSize: 14 }} onClick={() => onDone()}>रहने दो</button>
+        <button className="btn primary" style={{ height: 44, flex: 1, fontSize: 14 }} disabled={busy || !changed || !(Number(no) >= 1 && Number(no) <= 99)} onClick={submit}>{busy ? 'Moving…' : to === bookId ? 'Save' : 'Move करो'}</button>
+      </div>
+    </div>
+  );
+}
+
+function ChapterRow({ bookId, ch, open, onToggle, notify }: { bookId: string; ch: ChapterDoc; open: boolean; onToggle: () => void; notify?: (m: string) => void }) {
   const [urls, setUrls] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [moving, setMoving] = useState(false);
   const toast = useToast();
   useEffect(() => {
     if (!open || urls) return;
@@ -473,8 +531,11 @@ function ChapterRow({ bookId, ch, open, onToggle }: { bookId: string; ch: Chapte
               ))}
             </div>
           )}
-          {!confirm ? (
-            <button className="small" style={{ alignSelf: 'flex-start', border: 0, background: 'transparent', color: '#FF8A8A', fontWeight: 700, padding: 4 }} onClick={() => setConfirm(true)}>Chapter हटाओ</button>
+          {moving ? <MoveChapter bookId={bookId} ch={ch} onDone={(m) => { setMoving(false); if (m) (notify ?? toast.show)(m); }} /> : !confirm ? (
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn blue" style={{ width: 'auto', height: 40, padding: '0 14px', fontSize: 13 }} onClick={() => setMoving(true)}>↔ दूसरी book में भेजो / number बदलो</button>
+              <button className="small" style={{ border: 0, background: 'transparent', color: '#FF8A8A', fontWeight: 700, padding: 4 }} onClick={() => setConfirm(true)}>Chapter हटाओ</button>
+            </div>
           ) : (
             <div className="row" style={{ gap: 8 }}>
               <span className="small grow">Chapter {ch.no} और उसके सारे pages हमेशा के लिए हट जाएँगे।</span>

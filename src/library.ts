@@ -131,3 +131,19 @@ export async function saveContents(bookId: string, files: File[]) {
     throw Error((e as Error).message || 'Index नहीं पढ़ा जा सका');
   }
 }
+
+/** All books in the family library (every class), for moving a chapter to the right book. */
+export function useAllBooks() {
+  const [books, setBooks] = useState<BookDoc[] | null>(null);
+  useEffect(() => {
+    if (!cloud || !uid()) return;
+    return onSnapshot(booksCol(), (s) => setBooks(s.docs.map((d) => ({ ...(d.data() as Omit<BookDoc, 'id'>), id: d.id })).sort((a, b) => a.cls - b.cls || a.subject.localeCompare(b.subject) || a.title.localeCompare(b.title))), () => setBooks([]));
+  }, []);
+  return books;
+}
+
+/** Move a chapter (pages + teacher notes) to another book, or change its number/title. Parent Zone only. */
+export async function moveChapter(fromBook: string, chapterId: string, toBook: string, no: number, title: string) {
+  const call = httpsCallable<{ fromBook: string; chapterId: string; toBook: string; no: number; title: string }, { bookId: string; chapterId: string }>(getFunctions(cloud!.app, 'asia-south1'), 'moveChapter', { timeout: 130000 });
+  return (await call({ fromBook, chapterId, toBook, no, title })).data;
+}

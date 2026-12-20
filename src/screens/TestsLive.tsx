@@ -9,6 +9,7 @@ import { cloud, useActiveChild } from '../store';
 import { nextClass } from '../engine';
 import { useBooks, useChapters, type BookDoc } from '../library';
 import { useLearning } from '../learning';
+import { BookList } from './BookList';
 
 type LessonRow = { kind?: string; topic?: string; chapter?: string | null; testCorrect?: number | null; testTotal?: number | null; endedAt?: { toMillis(): number } };
 
@@ -27,7 +28,7 @@ function useLessons(childId?: string) {
 export type Pick = { book: BookDoc; no: number; title: string; chapterId?: string };
 
 /** Book → chapter(s) picker. Chapters come from uploads and from the book's Index. */
-export function ChapterPicker({ cls, multi, onPick }: { cls: number; multi?: boolean; onPick: (p: Pick[]) => void }) {
+export function ChapterPicker({ childId, cls, multi, onPick }: { childId: string; cls: number; multi?: boolean; onPick: (p: Pick[]) => void }) {
   const books = useBooks(cls);
   const [bookId, setBookId] = useState<string | null>(null);
   const chapters = useChapters(bookId);
@@ -37,16 +38,7 @@ export function ChapterPicker({ cls, multi, onPick }: { cls: number; multi?: boo
 
   if (books === null) return <span className="muted">Loading…</span>;
   if (!books?.length) return <span className="note">Abhi koi book nahi hai. Mummy/Papa se Parent Zone → Books mein book aur Index add karwao.</span>;
-  if (!book) return (
-    <div className="col" style={{ gap: 8 }}>
-      {books.map((b) => (
-        <button key={b.id} style={tile} onClick={() => setBookId(b.id)}>
-          <span className="small" style={{ width: 64, flex: 'none', color: 'var(--peach)', fontWeight: 800 }}>{b.subject}</span>
-          <span className="grow">{b.title}</span><span aria-hidden="true">›</span>
-        </button>
-      ))}
-    </div>
-  );
+  if (!book) return <BookList childId={childId} books={books} tileStyle={tile} onOpen={(b) => setBookId(b.id)} />;
   const rows = [
     ...(chapters ?? []).map((c) => ({ no: c.no, title: c.title, chapterId: c.id as string | undefined, pages: c.files.length })),
     ...(book.contents ?? []).filter((e) => !(chapters ?? []).some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, chapterId: undefined, pages: 0 })),
@@ -105,7 +97,7 @@ export function WeeklyTestLive() {
           </>
         ) : null}
       </div>
-      {picking && <ChapterPicker cls={child.cls} onPick={(p) => start(p[0])} />}
+      {picking && <ChapterPicker childId={child.id} cls={child.cls} onPick={(p) => start(p[0])} />}
       <div className="card col" style={{ gap: 8 }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>Pichhle tests</span>
         {lessons === null ? <span className="muted">Loading…</span> : !tests.length ? <span className="small muted">Abhi koi test nahi hua.</span> : tests.slice(0, 6).map((t, i) => (
@@ -143,7 +135,7 @@ export function ExamPrepLive() {
         <span style={{ fontSize: 14, lineHeight: 1.5 }}>4 chapters tak chuno. Teacher har chapter ka chhota recap karegi, phir exam jaise sawal puchhegi.</span>
         {!picking && <button className="btn primary" style={{ height: 50 }} onClick={() => setPicking(true)}>Chapters chuno</button>}
       </div>
-      {picking && <ChapterPicker cls={child.cls} multi onPick={revise} />}
+      {picking && <ChapterPicker childId={child.id} cls={child.cls} multi onPick={revise} />}
       <div className="card chalk col" style={{ gap: 10, padding: 16 }}>
         <span className="display" style={{ fontSize: 17, fontWeight: 800 }}>2 · Meri galtiyan</span>
         {mistakes.length || weak.length ? (
@@ -172,7 +164,7 @@ export function BooksLive() {
     <div className="screen green">
       <Doodles opacity={0.1} />
       <Header back="home" title="My books" sub={`Class ${child.cls} · chapter chuno, teacher wahi padhayegi`} />
-      <ChapterPicker cls={child.cls} onPick={study} />
+      <ChapterPicker childId={child.id} cls={child.cls} onPick={study} />
     </div>
   );
 }

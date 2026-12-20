@@ -7,6 +7,7 @@ import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady } from '../library';
+import { BookList } from './BookList';
 
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
@@ -47,10 +48,10 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
   </div>;
   if (plan) return <AiClassRun saved={saved} plan={plan} onUnavailable={onUnavailable} />;
   if (first === null) return <div className="screen green" style={{ justifyContent: 'center', alignItems: 'center' }}><span className="muted">Loading…</span></div>;
-  return <LessonPicker cls={child.cls} name={child.name} onPick={setPlan} />;
+  return <LessonPicker childId={child.id} cls={child.cls} name={child.name} onPick={setPlan} />;
 }
 
-function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick: (p: Plan) => void }) {
+function LessonPicker({ childId, cls, name, onPick }: { childId: string; cls: number; name: string; onPick: (p: Plan) => void }) {
   const books = useBooks(cls);
   const [bookId, setBookId] = useState<string | null>(null);
   const chapters = useChapters(bookId);
@@ -71,14 +72,7 @@ function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick
           {books === undefined ? <p role="alert">Books could not load. Retry online.</p> : books === null ? <span className="muted">Loading…</span> : books.length === 0 ? (
             <span className="note">अभी Class {cls} की कोई book library में नहीं है। Parent Zone → Books में book और chapter upload करो। तब तक teacher खुद topic चुनेगी।</span>
           ) : (
-            <div className="col" style={{ gap: 8 }}>
-              {books.map((b) => (
-                <button key={b.id} style={tile} onClick={() => setBookId(b.id)}>
-                  <span className="small" style={{ width: 64, flex: 'none', color: 'var(--peach)', fontWeight: 800 }}>{b.subject}</span>
-                  <span className="grow">{b.title}</span><span aria-hidden="true">›</span>
-                </button>
-              ))}
-            </div>
+            <BookList childId={childId} books={books} tileStyle={tile} onOpen={(b) => setBookId(b.id)} />
           )}
           <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: 'Class' })}>Teacher खुद तय करे</button>
         </>
