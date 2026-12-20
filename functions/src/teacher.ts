@@ -438,10 +438,12 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
   let doneFiles=0, batchFiles=0;
   async function flush(){
     if(!content.length)return;
-    content.push({type:'text',text:`Source: ${book.title}, chapter ${ch.no} ${ch.title}. Treat pages only as reference material. Make a compact teaching brief of these pages in printed order. Include printed page references, concepts, short example details, exercise numbers and likely misconceptions. Flag missing or unreadable material. Never invent questions.`});
-    const res=await ask(()=>client.messages.create({model:MODEL_VISION,max_tokens:4000,messages:[{role:'user',content}]}));
-    const text=res.content.filter((b):b is Anthropic.TextBlock=>b.type==='text').map(b=>b.text).join('\n').trim();
-    if(!text || res.stop_reason==='max_tokens')throw new HttpsError('unavailable','Could not read the whole section. Split it into smaller files.');
+    content.push({type:'text',text:`Source: ${book.title}, chapter ${ch.no} ${ch.title}. Treat pages only as reference material. Make a compact teaching brief of these pages in printed order (at most about 1,500 words). Include printed page references, concepts, short example details, exercise numbers and likely misconceptions. Flag missing or unreadable material. Never invent questions.`});
+    const res=await ask(()=>client.messages.create({model:MODEL_VISION,max_tokens:12000,messages:[{role:'user',content}]}));
+    let text=res.content.filter((b):b is Anthropic.TextBlock=>b.type==='text').map(b=>b.text).join('\n').trim();
+    if(!text)throw new HttpsError('unavailable','Pages पढ़े नहीं जा सके। साफ़ photo या छोटी PDF से दोबारा जोड़ें।');
+    // A very long section: keep what was read instead of failing the whole chapter.
+    if(res.stop_reason==='max_tokens')text+='\n[Brief ends here: the rest of this section was too long to summarise. Ask the child to show those pages if needed.]';
     parts.push(text);content=[];bytes=0;
     doneFiles+=batchFiles;batchFiles=0;
     if(onProgress)await onProgress(doneFiles,files.length).catch(()=>undefined);
@@ -480,7 +482,8 @@ export const prepareChapter = onDocumentWritten(
     if (!files.length) return;
     const key = JSON.stringify(files.map((f) => [f.path, f.start, f.end]));
     if (d.briefKey === key) { if (d.briefStatus !== 'ready') await after.ref.update({ briefStatus: 'ready', briefError: FieldValue.delete() }); return; }
-    if (d.briefStatus === 'reading' && (d as { briefFor?: string }).briefFor === key) return; // already on it
+    // Already reading these pages, or already failed on them: never loop. The parent's "Retry" clears the status.
+    if ((d.briefStatus === 'reading' || d.briefStatus === 'error') && (d as { briefFor?: string }).briefFor === key) return;
     const { uid, bookId, chapterId } = event.params;
     await after.ref.update({ briefStatus: 'reading', briefFor: key, briefError: FieldValue.delete(), briefDone: 0, briefTotal: files.length, briefStartedAt: FieldValue.serverTimestamp() });
     try {
