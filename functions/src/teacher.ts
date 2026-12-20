@@ -71,12 +71,12 @@ const TEACHER_TOOL: Anthropic.Tool = {
     type: 'object',
     properties: {
       say: { type: 'string', description: 'What the teacher SAYS aloud (for the voice): Hinglish, Hindi glue words in Devanagari, every English word and every number as English words in Latin letters ("three by four"). 1–3 short sentences, under 260 characters. End with one question or instruction.' },
-      text: { type: 'string', description: 'The same message as the child READS it on screen: for an English-medium child, Roman-script Hinglish or simple English (no Devanagari), digits allowed, e.g. "Chalo beta, 3/4 ka matlab hai 4 mein se 3 parts. Kitne parts coloured hain?". For a Hindi-medium child or a Hindi-language lesson, Devanagari is fine.' },
+      text: { type: 'string', description: 'The same message as the child READS it on screen: for an English-medium child, Roman-script Hinglish or simple English (no Devanagari), digits allowed, e.g. "3/4 matlab 4 mein se 3 parts. Kitne coloured hain?". The child is 6–9 years old and reads slowly: ONLY the key line or the question, at most 15 words; the voice says the rest. For a Hindi-medium child or a Hindi-language lesson, Devanagari is fine.' },
       board: {
         type: 'object',
         properties: {
           title: { type: 'string', description: 'Short heading on the whiteboard in English (under 40 characters), e.g. "Fractions".' },
-          lines: { type: 'array', items: { type: 'string' }, description: '0–4 short lines on the board: key words, an example, a sum. In English (digits and symbols for maths, e.g. "3/4 = three out of four"), except in a Hindi-language lesson.' },
+          lines: { type: 'array', items: { type: 'string' }, description: '0–2 very short lines on the board (under 30 characters each): one key fact or one sum, not sentences. In English (digits and symbols for maths, e.g. "3/4 = three out of four"), except in a Hindi-language lesson.' },
         },
         required: ['title', 'lines'],
       },
@@ -86,7 +86,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
       nextConcept: {type:'string', description:'Short specific skill of next graded question, empty for non-academic turns.'},
       continuesQuestion: {type:'boolean',description:'Whether the next turn continues the same question.'},
       selfSolved: { type: 'boolean', description: 'True only when the child just answered correctly without hints.' },
-      activity: { type: 'string', enum: ['none', 'chat', 'quiz', 'game'], description: 'chat for friendly small talk turns, quiz/game during a quiz or game, else none.' },
+      activity: { type: 'string', enum: ['none', 'chat', 'quiz', 'game'], description: 'chat for friendly small talk turns, quiz/game only while the quiz or game is still going on; none on the turn that ends it and after.' },
       stars: { type: 'integer', description: 'Stars earned on this turn in a quiz or game (0–3), else 0.' },
       showPage: { type: 'integer', description: 'Printed page number of the chapter to show on the board (its picture helps), else 0.' },
     },

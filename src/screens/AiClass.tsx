@@ -307,54 +307,35 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-  const status = paused ? 'Class paused' : busy ? (!turn && plan.chapterId ? "Priya Ma'am · book check kar rahi hain…" : "Priya Ma'am · soch rahi hain…") : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? "Priya Ma'am · bol rahi hain" : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
-  const animate = !paused && (busy || listening || speaking);
 
   return (
     <div className="screen green ai-wide" style={{ background: 'var(--green-deep)', padding: '16px 16px 18px', gap: 12 }}>
-      <div className="row" style={{ gap: 10 }}>
-        <div className="grow col" style={{ gap: 2 }}>
-          <span className="display" style={{ fontSize: 16, fontWeight: 800 }}>{turn?.orientation ? 'Pehli class · Orientation' : label !== 'Class' ? label : turn?.board.title || 'Class'}</span>
-          <span className="small muted">{child.name} · Class {child.cls} {turn?.phase && ' · '+turn.phase}</span>
-        </div>
-        <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
-          {String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}
-        </span>
-        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); setPaused(!paused); stopVoice(); }}>
-          <Icon name={paused ? 'play' : 'pause'} size={20} color="var(--chalk)" />
+      <div className="row" style={{ gap: 8 }}>
+        <span className="display grow" style={{ fontSize: 15, fontWeight: 800, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{turn?.orientation ? 'Pehli class' : label !== 'Class' ? label : turn?.board.title || 'Class'}</span>
+        <span className="display" style={{ fontWeight: 700, fontSize: 13, opacity: 0.8 }}>{paused ? '⏸ ' : ''}{String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}</span>
+        <button className="icon-btn" style={{ background: '#5A2420', color: '#fff', width: 40, height: 40 }} aria-label="Class khatam karo" disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))}>
+          <Icon name="close" size={18} color="#fff" />
         </button>
       </div>
 
-      <div className="row" style={{ gap: 10, padding: '8px 12px', borderRadius: 999, background: '#24533F', alignSelf: 'flex-start' }}>
-        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '800 11px var(--display)' }}>AI</span>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{status}</span>
-        {speaking && <button aria-label="Ma'am, ruko" onClick={() => { stopVoice(); }} style={{ width: 32, height: 32, borderRadius: 10, border: 0, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="stop" size={14} color="var(--chalk)" /></button>}
-        {animate && (
-          <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">
-            {[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}
+      <div className="ai-split"><div className="ai-left">
+      <div style={{ position: 'relative', background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '16px 14px', minHeight: 140, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
+        {turn?.activity && (turn.activity === 'quiz' || turn.activity === 'game') && (
+          <span style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)', padding: '4px 12px', borderRadius: 999, background: 'var(--orange)', color: 'var(--ink)', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap' }}>
+            {turn.activity === 'quiz' ? '🎯 Quiz' : '🎲 Game'}{stars > 0 ? ` · ${'⭐'.repeat(Math.min(stars, 5))}` : ''}
           </span>
         )}
-      </div>
-
-      <div className="ai-split"><div className="ai-left">
-      <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
         {!turn ? (
           <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? "Priya Ma'am book check kar rahi hain…" : "Priya Ma'am aa rahi hain…") : 'Namaste!'}</span>
         ) : (
           <>
-            <span className="serif" style={{ fontSize: 24 }}>{turn.board.title}</span>
-            {turn.board.lines.map((l, i) => <span key={i} style={{ fontSize: 18, fontWeight: 600, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
+            <span className="serif" style={{ fontSize: 26 }}>{turn.board.title}</span>
+            {!!turn.showPage && cur.bookId && cur.chapterId
+              ? <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />
+              : turn.board.lines.slice(0, 2).map((l, i) => <span key={i} style={{ fontSize: 22, fontWeight: 700, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
           </>
         )}
       </div>
-
-      {!!turn?.showPage && cur.bookId && cur.chapterId && <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />}
-      {turn?.activity && turn.activity !== 'none' && (
-        <div className="row" style={{ gap: 8, alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: turn.activity === 'chat' ? '#3B6E57' : 'var(--orange)', color: turn.activity === 'chat' ? 'var(--chalk)' : 'var(--ink)', fontWeight: 800, fontSize: 14 }}>
-          {turn.activity === 'quiz' ? '🎯 Quiz time!' : turn.activity === 'game' ? '🎲 Game time!' : '💬 Gup-shup'}
-          {turn.activity !== 'chat' && stars > 0 && <span>{'⭐'.repeat(Math.min(stars, 10))}</span>}
-        </div>
-      )}
       </div><div className="ai-right">
       {micMessage && !listening && (
         <div role="status" className="row" style={{ gap: 8, background: '#3B2A12', color: '#FFE2C2', borderRadius: 14, padding: '8px 12px', fontSize: 13, lineHeight: 1.4 }}>
@@ -363,18 +344,23 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
       {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
-      {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">Tumne kaha: </span>{heard}</div>}
-      {(turn?.text || turn?.say) && (
-        <div className="row" style={{ background: '#24533F', borderRadius: 18, padding: '12px 10px 12px 14px', fontSize: 15, lineHeight: 1.5, gap: 8, alignItems: 'flex-start' }}>
+      {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}>{heard}</div>}
+      {busy && turn ? (
+        <div role="status" className="row" style={{ background: '#24533F', borderRadius: 18, padding: '14px', fontSize: 17, gap: 10 }}>
+          <span style={{ display: 'flex', gap: 3, height: 16 }} aria-hidden="true">{[0, 0.15, 0.3].map((d) => <span key={d} style={{ width: 4, height: 16, borderRadius: 2, background: 'var(--peach)', animation: `bars .5s ease-in-out ${d}s infinite alternate` }} />)}</span>
+          Ma'am soch rahi hain…
+        </div>
+      ) : (turn?.text || turn?.say) && (
+        <div className="row" style={{ background: '#24533F', borderRadius: 18, padding: '12px 10px 12px 14px', fontSize: 18, fontWeight: 600, lineHeight: 1.45, gap: 8, alignItems: 'flex-start' }}>
           <span className="grow">{turn.text || turn.say}</span>
-          <button aria-label="Phir se suno" onClick={() => sayText(turn.say, voiceLang)} style={{ flex: 'none', width: 40, height: 40, borderRadius: 12, border: 0, background: '#2F6B52', color: 'var(--chalk)', fontSize: 18 }}>🔊</button>
+          <button aria-label={speaking ? "Ma'am, ruko" : 'Phir se suno'} onClick={() => (speaking ? stopVoice() : sayText(turn.say, voiceLang))} style={{ flex: 'none', width: 44, height: 44, borderRadius: 12, border: 0, background: '#2F6B52', color: 'var(--chalk)', fontSize: 18 }}>{speaking ? '⏹' : '🔊'}</button>
         </div>
       )}
 
       {turn && turn.options.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {turn.options.map((o) => (
-            <button key={o} className="btn chalk" disabled={busy} style={{ width: 'auto', height: 46, padding: '0 18px', fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => step('reply', o)}>{o}</button>
+            <button key={o} className="btn chalk" disabled={busy} style={{ width: 'auto', minWidth: 72, height: 54, padding: '0 20px', fontFamily: 'var(--font)', fontSize: 20, fontWeight: 800 }} onClick={() => step('reply', o)}>{o}</button>
           ))}
         </div>
       )}
@@ -391,14 +377,21 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       </div></div>
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
         <button onClick={() => step('reply', 'Main atak gaya hoon, ek hint dijiye',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
-        <span style={{ width: 56 }} />
-        <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy}
-          style={{ width: 72, height: 72, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -26 }}>
-          <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
-        </button>
+        <span className="col" style={{ alignItems: 'center', gap: 6 }}>
+          <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy || paused}
+            style={{ width: 80, height: 80, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: listening ? '0 0 0 8px rgba(255,180,138,0.35), 0 5px 0 var(--orange-deep)' : '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -30, animation: listening ? 'pulse 1.2s ease-out infinite' : undefined }}>
+            <Icon name="mic" size={34} color="var(--ink)" stroke={2.4} />
+          </button>
+          <span style={{ fontSize: 12, fontWeight: 700, color: listening ? 'var(--peach)' : 'var(--chalk)' }}>{paused ? 'Ruki hui' : listening ? 'Bolo…' : busy ? '…' : autoPending ? 'Abhi khulega' : 'Dabao aur bolo'}</span>
+        </span>
         <button onClick={() => { stopVoice(); setMore(true); }} style={barBtn} aria-haspopup="dialog"><span style={{ ...barIcon, fontSize: 22, color: 'var(--chalk)', fontWeight: 900 }}>⋯</span>More</button>
-        <button disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
+      {paused && (
+        <div role="dialog" aria-modal="true" aria-label="Class ruki hui hai" style={{ position: 'fixed', inset: 0, zIndex: 45, background: 'rgba(6,24,17,0.85)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, textAlign: 'center' }}>
+          <span className="display" style={{ fontSize: 22, fontWeight: 900 }}>Class ruki hui hai</span>
+          <button className="btn primary" style={{ maxWidth: 320, height: 64, fontSize: 20 }} autoFocus onClick={() => setPaused(false)}>▶ Class jaari rakho</button>
+        </div>
+      )}
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-hidden="true" tabIndex={-1}
         onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -417,6 +410,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         return (
           <div role="dialog" aria-modal="true" aria-label="More" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setMore(false)}>
             <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', borderRadius: '24px 24px 0 0', padding: '18px 16px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {item(paused ? '▶️' : '⏸️', paused ? 'Class phir shuru karo' : 'Class thodi der roko', () => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); setPaused(!paused); stopVoice(); })}
               {item('📷', 'Book ka page dikhao', () => cameraInput.current?.click(), busy)}
               {item('⌨️', typing ? 'Type band karo' : 'Type karke jawab do', () => setTyping(!typing))}
               {item('🗣️', 'Hindi mein samjhao', () => void step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye', undefined, true), busy || !turn)}
