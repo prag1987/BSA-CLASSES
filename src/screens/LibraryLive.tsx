@@ -3,6 +3,7 @@ import type { UploadTask } from 'firebase/storage';
 import { useEffect, useState } from 'react';
 import { ChildChips, Icon, LoadError, useToast } from '../components';
 import { useStore } from '../store';
+import { classAway } from '../engine';
 import { CLASS3_BOOKS } from '../data';
 import { gaps, mergePages, sha256 } from '../bookPages';
 import { BriefProgress } from './BriefProgress';
@@ -24,6 +25,11 @@ export function LibraryLive({ header }: { header: React.ReactNode }) {
   return (
     <div className="screen navy" style={{ gap: 12 }}>
       {header}
+      {classAway.label && (
+        <a href="#/classroom" onClick={() => { classAway.label = ''; classAway.back = true; }} className="row" style={{ gap: 10, padding: '12px 14px', borderRadius: 16, background: 'var(--orange)', color: 'var(--ink)', textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
+          <span aria-hidden="true">←</span><span className="grow">Books add karke bachche ki class par wapas jao</span>
+        </a>
+      )}
       <ChildChips value={child?.id ?? null} onChange={setChildId} />
       {!child ? (
         <span className="muted">पहले एक बच्चा जोड़ो।</span>

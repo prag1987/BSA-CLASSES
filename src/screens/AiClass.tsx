@@ -1,7 +1,7 @@
 // The live AI class (cloud mode): the teaching engine runs the lesson turn by turn.
 // The first class for a child is an orientation class (the server decides from past lessons).
 import { useEffect, useRef, useState } from 'react';
-import { Icon, LoadError, useToast } from '../components';
+import { Icon, LoadError, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
@@ -155,6 +155,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [more, setMore] = useState(false);
+  const [booksPin, setBooksPin] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const cameraInput = useRef<HTMLInputElement | null>(null);
   const [label, setLabel] = useState(plan.label);
@@ -357,6 +358,12 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
 
+      {turn?.askBooks && !busy && (
+        <button className="btn" onClick={() => { stopVoice(); setBooksPin(true); }}
+          style={{ height: 64, borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 5px 0 #a9b8ae' }}>
+          📚 Books add karo <span style={{ fontSize: 13, fontWeight: 600 }}>(Papa / Mummy)</span>
+        </button>
+      )}
       {turn && turn.options.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {turn.options.map((o) => (
@@ -386,6 +393,11 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </span>
         <button onClick={() => { stopVoice(); setMore(true); }} style={barBtn} aria-haspopup="dialog"><span style={{ ...barIcon, fontSize: 22, color: 'var(--chalk)', fontWeight: 900 }}>⋯</span>More</button>
       </div>
+      {booksPin && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--navy)' }}>
+          <PinModal onClose={() => setBooksPin(false)} onOk={() => { setBooksPin(false); parentLock.unlocked = true; classAway.label = label; rec.current?.abort(); go('library'); }} />
+        </div>
+      )}
       {paused && (
         <div role="dialog" aria-modal="true" aria-label="Class ruki hui hai" style={{ position: 'fixed', inset: 0, zIndex: 45, background: 'rgba(6,24,17,0.85)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, textAlign: 'center' }}>
           <span className="display" style={{ fontSize: 22, fontWeight: 900 }}>Class ruki hui hai</span>

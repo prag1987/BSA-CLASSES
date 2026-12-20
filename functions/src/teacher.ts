@@ -88,6 +88,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
       selfSolved: { type: 'boolean', description: 'True only when the child just answered correctly without hints.' },
       activity: { type: 'string', enum: ['none', 'chat', 'quiz', 'game'], description: 'chat for friendly small talk turns, quiz/game only while the quiz or game is still going on; none on the turn that ends it and after.' },
       stars: { type: 'integer', description: 'Stars earned on this turn in a quiz or game (0–3), else 0.' },
+      askBooks: { type: 'boolean', description: 'True only on the turn where you ask the child to call a parent to add their school books.' },
       showPage: { type: 'integer', description: 'Printed page number of the chapter to show on the board (its picture helps), else 0.' },
     },
     required: ['say', 'text', 'board', 'options','verdict','nextSubject','nextConcept','continuesQuestion'],
@@ -99,11 +100,11 @@ const ORIENTATION_PLAN = `This is the child's FIRST class: an orientation class 
 2. Get to know them: favourite thing to do, favourite subject, which subject feels hard. One question at a time, react warmly.
 3. Show how class works, one feature per turn, and let them try each:
    - the big orange mic button to talk to you;
-   - "मैम, रुको" to stop you, "फिर से हिंदी में" to hear it again in Hindi;
-   - the camera card: "किताब खोलो, page दिखाओ" — ask them to show any book page now;
-   - the Hint button when stuck, End when class is over.
+   - the 🔊 button next to your message to hear it again;
+   - the "More" button: show a book page with the camera, type, "Hindi mein samjhao", change book;
+   - the Hint button when stuck, and the ✕ at the top when class is over.
 4. One tiny fun warm-up question at their class level from their favourite subject, and praise the effort.
-5. Tell them what next class will be about (their hard subject or favourite one), say bye warmly, and ask them to press End.
+5. Tell them what next class will be about (their hard subject or favourite one), say bye warmly, and ask them to press ✕ at the top.
 Never rush; if they don't answer, rephrase more simply.`;
 
 const LESSON_PLAN = `Run a normal class. Follow this loop: explain ONE small idea with a familiar example (food, games, home) → ask one question → check the answer → praise or give an easier example → next idea.
@@ -118,6 +119,8 @@ async function loadContext(uid: string, childId: string) {
     fam.collection('children').doc(childId).get(),
     readMemory(fam, childId),
   ]);
+  const clsNo = Number(childSnap.get('cls') ?? 0);
+  const books = clsNo ? (await fam.collection('books').where('cls', '==', clsNo).count().get().catch(() => null))?.data().count ?? 1 : 1;
   if (!childSnap.exists) throw new HttpsError('not-found', 'Child not found.');
   const timing = Number(childSnap.get('timing.len'));
   const c = childSnap.data() as { name?: string; spoken?: string; cls?: number; medium?: string };
@@ -126,6 +129,7 @@ async function loadContext(uid: string, childId: string) {
     child: { name: String(c.name ?? 'बेटा').slice(0, 30), spoken: String(c.spoken ?? '').slice(0, 40), cls: Number(c.cls ?? 3), medium: String(c.medium ?? 'English') },
     length: [30,40,45,60].includes(timing) ? timing : Number(c.cls) <= 3 ? 30 : 40,
     memory,
+    books,
   };
 }
 
@@ -248,6 +252,7 @@ ${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${lesson ? `\nToday's lesson (cho
 Teach THIS chapter, in order, from the chapter content below. Start with a 1-line warm-up linking it to the child's life, then go idea by idea, ask questions from the chapter's own exercises.
 Chapter content (from the book pages):
 ${lesson.brief}${lesson.pages?.length ? `\nThe child can see the REAL book page on the board: set showPage to a printed page number (one of ${lesson.pages[0]}–${lesson.pages[lesson.pages.length - 1]}) when a picture, table or diagram on that page helps (coins, notes, shapes, clocks, maps, pictures to name). Then say "Board par book ka page dekho" and talk about what is on it. Not on every turn; 0 = no page.` : ''}` : subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
+${ctx.books === 0 && history.length < 24 ? `\nBOOKS: this child's school books are not in the app yet. Once, at a natural moment (orientation: right after step 3; other classes: in the first few turns), say warmly that you need their school books, ask them to call Papa or Mummy and press the "Books add karo" button on the screen, and set askBooks true on that turn only. If they say it is done or later, carry on.` : ''}
 ${orientation ? '' : modeRules(mode, focus, revisionSet)}
 ${orientation ? '' : specialRules(special, ctx.memory)}${sw ? `\nThe child just switched the class to: ${sw.label}. Say one short friendly line about the switch (link it to what you were doing if it fits), then start this new chapter from the beginning of the lesson plan.` : ''}
 ${past ? `What you know from earlier classes:\n${past}` : ''}
@@ -365,6 +370,7 @@ ${SAFETY}`;
     phase: phase.name,
     activity: ['chat', 'quiz', 'game'].includes(String((t as { activity?: string }).activity)) ? String((t as { activity?: string }).activity) : 'none',
     stars: Math.max(0, Math.min(3, Math.floor(Number((t as { stars?: number }).stars) || 0))),
+    askBooks: ctx.books === 0 && !!(t as { askBooks?: boolean }).askBooks,
     showPage: lesson?.pages?.includes(Math.floor(Number((t as { showPage?: number }).showPage) || 0)) ? Math.floor(Number((t as { showPage?: number }).showPage)) : 0,
     selfSolved: managed ? attempt?.outcome === 'independent' : !!t.selfSolved,
     orientation,
