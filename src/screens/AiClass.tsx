@@ -158,8 +158,8 @@ export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => 
       </div>
 
       {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">तुमने कहा: </span>{heard}</div>}
-      {turn?.say && (
-        <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.say}</div>
+      {(turn?.text || turn?.say) && (
+        <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.text || turn.say}</div>
       )}
 
       {turn && turn.options.length > 0 && (
