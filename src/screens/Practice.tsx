@@ -11,22 +11,49 @@ export function CopyCheck() {
   return state.mode === 'cloud' ? <CopyCheckLive /> : <CopyCheckSample />;
 }
 
-// Real copy check: photo of the notebook → the AI reads and marks each question (no grades).
+// Real copy check: photos of the notebook (1–10 pages) → the AI reads and marks each question (no grades).
+const MAX_PAGES = 10;
+type Page = { id: number; b64: string; url: string };
+
 function CopyCheckLive() {
   const child = useActiveChild();
   const toast = useToast();
+  const [pages, setPages] = useState<Page[]>([]);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<CopyResult | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(0);
   if (!child) { go('who'); return null; }
-  const pick = async (f?: File) => {
-    if (!f) return;
+
+  const add = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const room = MAX_PAGES - pages.length;
+    if (room <= 0) { toast.show(`एक बार में ज़्यादा से ज़्यादा ${MAX_PAGES} pages`); return; }
+    const list = Array.from(files).slice(0, room);
+    if (files.length > room) toast.show(`सिर्फ़ ${MAX_PAGES} pages तक, बाक़ी छोड़ दिए`);
+    setAdding(true);
+    try {
+      const made = await Promise.all(list.map(async (f, i) => ({ id: Date.now() + i, b64: await photoToBase64(f, 1280), url: URL.createObjectURL(f) })));
+      setPages((p) => [...p, ...made]);
+      setRes(null);
+      setError('');
+    } catch {
+      toast.show('Photo नहीं खुल पाई, फिर से लो');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const remove = (id: number) => setPages((p) => p.filter((x) => { if (x.id === id) URL.revokeObjectURL(x.url); return x.id !== id; }));
+
+  const check = async () => {
+    if (!pages.length || busy) return;
     setBusy(true);
     setRes(null);
     setError('');
     try {
-      const r = await checkCopy({ childId: child.id, image: await photoToBase64(f, 1600) });
+      const r = await checkCopy({ childId: child.id, images: pages.map((p) => p.b64) });
       setRes(r);
       setOpen(r.items.findIndex((i) => !i.correct));
     } catch (e) {
@@ -38,15 +65,54 @@ function CopyCheckLive() {
       setBusy(false);
     }
   };
+
+  const restart = () => { pages.forEach((p) => URL.revokeObjectURL(p.url)); setPages([]); setRes(null); setError(''); };
+  const fileBtn = { fontFamily: 'var(--font)', fontSize: 14, cursor: 'pointer', height: 52, flex: 1 } as const;
+
   return (
     <div className="screen green" style={{ gap: 12 }}>
       <Header back="home" title="Copy check" sub={`${child.name} · photo से homework जाँच`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
-      <label className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
-        <Icon name="camera" size={20} color="var(--orange-deep)" /> {busy ? 'Teacher copy देख रही हैं…' : res ? 'दूसरा page दिखाओ' : 'Copy का photo लो'}
-        <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} />
-      </label>
+
+      {!res && (
+        <>
+          <div className="row" style={{ gap: 8 }}>
+            <label className="btn chalk" style={{ ...fileBtn, opacity: busy || adding || pages.length >= MAX_PAGES ? 0.6 : 1 }}>
+              <Icon name="camera" size={20} color="var(--orange-deep)" /> {pages.length ? 'अगला page' : 'Photo लो'}
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy || adding || pages.length >= MAX_PAGES} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+            </label>
+            <label className="btn chalk" style={{ ...fileBtn, opacity: busy || adding || pages.length >= MAX_PAGES ? 0.6 : 1 }}>
+              <Icon name="book" size={20} color="var(--orange-deep)" /> Gallery से
+              <input type="file" accept="image/*" multiple className="sr-only" disabled={busy || adding || pages.length >= MAX_PAGES} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+            </label>
+          </div>
+
+          {pages.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 8 }}>
+              {pages.map((p, i) => (
+                <div key={p.id} style={{ position: 'relative', aspectRatio: '3 / 4', borderRadius: 12, overflow: 'hidden', background: '#2a5c48' }}>
+                  <img src={p.url} alt={`Page ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{i + 1}</span>
+                  {!busy && (
+                    <button type="button" aria-label={`Page ${i + 1} हटाओ`} onClick={() => remove(p.id)}
+                      style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: '50%', border: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 16, lineHeight: '28px' }}>×</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {pages.length > 0 && (
+            <button className="btn primary" disabled={busy || adding} onClick={check}>
+              {busy ? `Teacher ${pages.length} ${pages.length > 1 ? 'pages' : 'page'} देख रही हैं…` : `✓ Check करो · ${pages.length} ${pages.length > 1 ? 'pages' : 'page'}`}
+            </button>
+          )}
+          {busy && pages.length > 3 && <span className="note">ज़्यादा pages हैं, 1–2 मिनट लग सकते हैं।</span>}
+        </>
+      )}
+
       {error && <div role="alert" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 14, padding: '10px 12px', fontSize: 13, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{error}</div>}
-      {!res && !busy && <span className="note">Copy सीधी रखो, अच्छी रोशनी में, पूरा page frame में। सिर्फ़ copy की photo, चेहरा नहीं। Photo save नहीं होती, सिर्फ़ नतीजा report में जाता है।</span>}
+      {!res && !busy && <span className="note">हर page की अलग photo लो, क्रम से (ज़्यादा से ज़्यादा {MAX_PAGES})। Copy सीधी रखो, अच्छी रोशनी में, पूरा page frame में। सिर्फ़ copy की photo, चेहरा नहीं। Photos save नहीं होतीं, सिर्फ़ नतीजा report में जाता है।</span>}
+
       {res && !res.readable && <div className="card chalk">Photo साफ़ नहीं दिखी। Copy सीधी रखकर फिर से photo लो।</div>}
       {res && res.readable && (
         <>
@@ -58,7 +124,7 @@ function CopyCheckLive() {
                 <button key={i} type="button" aria-expanded={on} onClick={() => setOpen(on ? -1 : i)}
                   style={{ border: 0, textAlign: 'left', borderRadius: 16, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, color: 'var(--chalk)', background: on ? 'var(--green-card-on)' : 'var(--green-card)', boxShadow: on ? 'inset 0 0 0 3px #FF8A57' : 'inset 0 0 0 1px rgba(255,255,255,0.12)' }}>
                   <span className="row" style={{ gap: 10, width: '100%' }}>
-                    <span className="display" style={{ fontWeight: 800, fontSize: 12, color: 'var(--chalk-muted)' }}>Q{i + 1}</span>
+                    <span className="display" style={{ fontWeight: 800, fontSize: 12, color: 'var(--chalk-muted)', whiteSpace: 'nowrap' }}>{res.pages > 1 && q.page ? `P${q.page} · ` : ''}Q{i + 1}</span>
                     <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{q.question}</span>
                     <span className="pill" style={{ background: q.correct ? '#0E7C69' : '#C9302C', color: '#fff' }}>{q.correct ? 'सही' : 'Not yet'}</span>
                   </span>
@@ -73,6 +139,7 @@ function CopyCheckLive() {
             })}
           </div>
           {res.neatness && <span className="note">✍ {res.neatness}</span>}
+          <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={restart}>नई copy check करो</button>
         </>
       )}
       {toast.node}
