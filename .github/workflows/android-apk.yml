@@ -1,0 +1,66 @@
+# Builds the Android app (APK) and publishes it on the GitHub "Releases" page as "Android app (latest)".
+# The app is a Trusted Web Activity around the web app, so normal web updates reach it without a new APK.
+# Signing: uses the ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD secrets when they exist (same key every
+# build, so updates install over the old app). Without them, a one-time key is made for that build.
+name: Android app (APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-apk.yml', 'public/manifest.webmanifest']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: https://prag1987.github.io/BSA-CLASSES/
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > android/app/release.jks
+            echo "KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "Using the saved signing key." >> "$GITHUB_STEP_SUMMARY"
+          else
+            PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -v -keystore android/app/release.jks -alias bsa -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=BSA Home Tutor, O=BSA, C=IN"
+            echo "KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "⚠ No saved signing key: this APK has a one-time key. To update it later, uninstall first (or add the ANDROID_KEYSTORE secrets)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build APK
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Name the APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk BSA-Home-Tutor.apk
+          echo "SHA-256 cert (for assetlinks):" >> "$GITHUB_STEP_SUMMARY"
+          keytool -list -v -keystore android/app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias bsa | grep 'SHA256:' >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with: { name: BSA-Home-Tutor-apk, path: BSA-Home-Tutor.apk }
+      - name: Publish on Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Android app (latest)
+          make_latest: true
+          body: |
+            BSA Home Tutor Android app, build ${{ github.run_number }}.
+            Phone par ye page kholo, "BSA-Home-Tutor.apk" download karo, open karke Install dabao
+            (pehli baar "Install unknown apps" allow karna padega).
+          files: BSA-Home-Tutor.apk

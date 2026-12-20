@@ -1,7 +1,7 @@
 // Parent Zone → Settings: edit or remove a child, phone alerts, sign out, and a first-run setup checklist.
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { Avatar, Doodles, Icon, useToast } from '../components';
+import { Avatar, Doodles, Icon, InstallApp, useToast } from '../components';
 import { AVATAR_COLORS, SCHOOLS } from '../data';
 import { go } from '../router';
 import { cloud, useStore, type Child } from '../store';
@@ -109,6 +109,12 @@ export function Settings() {
         })}
         <a href="#/add-child" className="btn ghost" style={{ height: 46, fontSize: 14 }}><Icon name="plus" size={18} /> Add another child</a>
         <span className="note">Teacher बच्चे को कैसे बुलाए (जैसे मानविक) और class का समय: Study time tab में।</span>
+      </div>
+
+      <div className="card col" style={{ gap: 8, padding: 16 }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>Phone app</span>
+        <span className="small muted">App install करने पर ये phone पर अलग icon से, पूरी screen में खुलेगा, और हर update अपने आप मिलेगा।</span>
+        <InstallApp />
       </div>
 
       <div className="card col" style={{ gap: 8, padding: 16 }}>

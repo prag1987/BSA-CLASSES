@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sayText, stopVoice } from '../voice';
-import { Avatar, Doodles, Header, Icon, LogoTile, Medal, usePinGate, useToast } from '../components';
+import { Avatar, Doodles, Header, Icon, InstallApp, LogoTile, Medal, usePinGate, useToast } from '../components';
 import { go } from '../router';
 import { useActiveChild, useStore, todayISO, formatTime, timingOf, classesOn } from '../store';
 import { CLASS3_BOOKS } from '../data';
@@ -56,6 +56,7 @@ export function Who() {
           <span style={{ fontSize: 11, display: 'flex', gap: 4, alignItems: 'center' }}><Icon name="lock" size={12} /> Parent PIN</span>
         </button>
       </div>
+      <InstallApp compact />
       <button className="btn primary spacer" style={{ height: 58 }} onClick={() => go('home')}>
         I’m {active?.name} — let’s go <Icon name="play" size={20} color="var(--ink)" />
       </button>

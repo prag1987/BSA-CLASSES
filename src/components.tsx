@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { canInstall, installApp, isInstalled, isIos, onInstallChange } from './install';
 import { go } from './router';
 import { useStore } from './store';
 
@@ -283,4 +284,22 @@ export function LoadError({ what, onRetry }: { what: string; onRetry?: () => voi
       <button className="btn ghost" style={{ height: 42, fontSize: 14 }} onClick={onRetry ?? (() => location.reload())}>↻ Retry</button>
     </div>
   );
+}
+
+/** "📲 App install karo" — shows only when the phone can install the app (Android Chrome) or on iPhone (steps). */
+export function InstallApp({ compact }: { compact?: boolean }) {
+  const [, tick] = useState(0);
+  useEffect(() => onInstallChange(() => tick((n) => n + 1)), []);
+  const [iosHelp, setIosHelp] = useState(false);
+  if (isInstalled()) return compact ? null : <span className="small muted">✓ App इस phone पर install है।</span>;
+  if (canInstall()) return (
+    <button className="btn blue" style={{ height: compact ? 44 : 48, fontSize: 14 }} onClick={() => void installApp()}>📲 Phone पर App install करो</button>
+  );
+  if (isIos()) return (
+    <div className="col" style={{ gap: 6 }}>
+      <button className="btn ghost" style={{ height: 44, fontSize: 14 }} onClick={() => setIosHelp(!iosHelp)}>📲 iPhone पर App कैसे लगाएँ</button>
+      {iosHelp && <span className="note">Safari में नीचे Share (⬆) दबाओ → "Add to Home Screen" → Add।</span>}
+    </div>
+  );
+  return compact ? null : <span className="note">Android: Chrome में ⋮ menu → "Install app" / "Add to Home screen"।</span>;
 }

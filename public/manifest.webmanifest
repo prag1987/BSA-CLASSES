@@ -1,9 +1,20 @@
 {
+  "id": "./",
   "name": "BSA Home Tutor",
   "short_name": "BSA Tutor",
-  "start_url": "./",
+  "description": "AI home tutor for the family's kids: daily class, copy check, attendance.",
+  "start_url": "./#/who",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#FF6B2C",
   "theme_color": "#FF6B2C",
-  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "categories": ["education"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }

@@ -1,0 +1,38 @@
+// BSA Home Tutor — Android app. A Trusted Web Activity: it opens the web app in Chrome, full screen,
+// so Google sign-in, mic, camera and notifications work exactly as on the web, and every web update
+// reaches the app without a new APK.
+plugins { id 'com.android.application' }
+
+def appUrl = System.getenv('APP_URL') ?: 'https://prag1987.github.io/BSA-CLASSES/'
+def appHost = new URI(appUrl).host
+
+android {
+    namespace 'com.bsa.hometutor'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.bsa.hometutor'
+        minSdk 24
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName System.getenv('VERSION_NAME') ?: '1.0'
+        manifestPlaceholders = [hostName: appHost, launchUrl: appUrl + '#/who']
+        resValue 'string', 'app_name', 'BSA Tutor'
+        resValue 'string', 'asset_statements', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"https://${appHost}\\\"}}]"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'release.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS') ?: 'bsa'
+            keyPassword System.getenv('KEY_PASSWORD') ?: System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
