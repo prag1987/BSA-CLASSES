@@ -12,7 +12,8 @@ import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverT
 import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { cloud } from './store';
 
-export type BookDoc = { id: string; title: string; subject: string; cls: number };
+export type ContentsEntry = { no: number; title: string; page?: number };
+export type BookDoc = { id: string; title: string; subject: string; cls: number; contents?: ContentsEntry[] };
 export type ChapterFile = PageFile;
 export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[] };
 
@@ -106,3 +107,25 @@ export async function deleteChapter(bookId: string, ch: ChapterDoc) {
 }
 
 export const fileUrl = (path: string) => getDownloadURL(ref(storage(), path));
+
+const toBase64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1]);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
+/** Read a book's Index / Contents page (1–4 photos, or one PDF) into its chapter list, saved on the book. */
+export async function saveContents(bookId: string, files: File[]) {
+  const pdf = files.find((f) => f.type === 'application/pdf');
+  if (pdf && pdf.size > 8 * 1024 * 1024) throw Error('Index की PDF 8 MB से छोटी रखें, या सिर्फ़ contents page की photo लें।');
+  const payload = pdf
+    ? { bookId, pdf: await toBase64(pdf) }
+    : { bookId, images: await Promise.all(files.filter((f) => f.type.startsWith('image/')).slice(0, 4).map(async (f) => toBase64(await shrink(f)))) };
+  const call = httpsCallable<typeof payload, { entries: ContentsEntry[] }>(getFunctions(cloud!.app, 'asia-south1'), 'readContents', { timeout: 200000 });
+  try {
+    return (await call(payload)).data.entries;
+  } catch (e) {
+    throw Error((e as Error).message || 'Index नहीं पढ़ा जा सका');
+  }
+}

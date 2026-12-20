@@ -5,14 +5,14 @@ import { Icon, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
-import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
+import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters } from '../library';
 
-type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
-type Plan = { bookId?: string; chapterId?: string; label: string };
+type Plan = ClassExtras & { bookId?: string; chapterId?: string; label: string };
 
 // Before class: pick today's subject (book) and chapter. A child's very first class is always the orientation.
 export function AiClass({ onUnavailable }: { onUnavailable: (reason: string) => void }) {
@@ -31,8 +31,10 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
     void Promise.all([recoverClass(child.id),hasLessons(child.id)]).then(([old,has])=>{
       if (cancelled) return;
       setFirst(!has);
+      const asked = nextClass.plan; nextClass.plan = null;
       if (old) setSaved(old);
       else if (!has) setPlan({label:'पहली class · Orientation'});
+      else if (asked) setPlan(asked);
     }).catch(()=>{if (!cancelled) setLoadError(true);});
     return ()=>{cancelled=true;};
   }, [child?.id]);
@@ -83,22 +85,29 @@ function LessonPicker({ cls, name, onPick }: { cls: number; name: string; onPick
       )}
 
       {bookId && (
-        chapters === undefined ? <p role="alert">Chapters could not load. Retry online.</p> : chapters === null ? <span className="muted">Loading…</span> : chapters.length === 0 ? (
-          <>
-            <span className="note">इस book का कोई chapter upload नहीं हुआ है। Parent Zone → Books में chapter upload करो।</span>
-            <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>फिर भी {book?.subject} पढ़ो</button>
-          </>
-        ) : (
-          <div className="col" style={{ gap: 8 }}>
-            {chapters.map((c) => (
-              <button key={c.id} style={tile} onClick={() => onPick({ bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
-                <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
-                <span className="grow">{c.title}</span>
-                <span className="small muted">{c.files.length} pages</span>
-              </button>
-            ))}
-          </div>
-        )
+        chapters === undefined ? <p role="alert">Chapters नहीं खुल पाए। Internet check करो।</p> : chapters === null ? <span className="muted">Loading…</span> : (() => {
+          const rows = [
+            ...chapters.map((c) => ({ no: c.no, title: c.title, pages: c.files.length, id: c.id as string | undefined })),
+            ...(book?.contents ?? []).filter((e) => !chapters.some((c) => c.no === e.no)).map((e) => ({ no: e.no, title: e.title, pages: 0, id: undefined })),
+          ].sort((a, b) => a.no - b.no);
+          return rows.length === 0 ? (
+            <>
+              <span className="note">इस book का Index या कोई chapter अभी upload नहीं हुआ। Parent Zone → Books में Index की photo जोड़ें।</span>
+              <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>फिर भी {book?.subject} पढ़ो</button>
+            </>
+          ) : (
+            <div className="col" style={{ gap: 8 }}>
+              {rows.map((c) => (
+                <button key={c.no} style={tile} onClick={() => onPick(c.id ? { bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` } : { bookId, contentsNo: c.no, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
+                  <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
+                  <span className="grow">{c.title}</span>
+                  <span className="small muted">{c.pages ? `${c.pages} pages` : 'Index only'}</span>
+                </button>
+              ))}
+              <span className="small muted">"Index only" chapters: teacher ke paas sirf naam hai, woh book ka page camera se dikhane ko kahegi.</span>
+            </div>
+          );
+        })()
       )}
     </div>
   );
@@ -120,6 +129,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [micMessage, setMicMessage] = useState('');
+  const [autoPending, setAutoPending] = useState(false);
   const [draft, setDraft] = useState('');
   const [heard, setHeard] = useState('');
   const [paused, setPaused] = useState(false);
@@ -156,7 +167,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     setHeard(message ?? '');
     const sent: Turn[] = message ? [...history, { role: 'child', text: message }] : image ? [...history, { role: 'child', text: '(किताब का page दिखाया)' }] : history;
     try {
-      const t = await teacherTurn({ action, help, protocol:2, revision:revision.current, seconds:secs, label:plan.label, sessionId, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId });
+      const t = await teacherTurn({ action, help, protocol:2, revision:revision.current, seconds:secs, label:plan.label, sessionId, childId: child.id, history, message, image, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
       if (!active.current || closing.current) return;
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
@@ -187,22 +198,32 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   const listen = () => {
     window.clearTimeout(autoListenTimer.current);
-    if (!SpeechRec) { setTyping(true); return; }
+    setAutoPending(false);
+    if (!SpeechRec) { setTyping(true); setMicMessage('Is browser mein voice input nahi hai. Type karke jawab do.'); return; }
     if (listening) { rec.current?.stop(); return; }
     stopVoice();
     const r = new SpeechRec();
     r.lang = voiceLang;
     r.interimResults = false;
+    let got = false;
     r.onresult = (e) => {
       const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
-      if (text) void step('reply', text);
+      if (text) { got = true; setMicMessage(''); void step('reply', text); }
     };
     const done = () => { window.clearTimeout(listenTimer.current); setListening(false); };
-    r.onend = done;
-    r.onerror = () => { done(); toast.show('आवाज़ सुनाई नहीं दी, फिर से बोलो या type करो'); };
+    r.onend = () => { done(); if (!got) setMicMessage((m) => m || 'Kuch sunai nahi diya. Mic dabakar phir bolo, ya Type karo.'); };
+    r.onerror = (e) => {
+      done();
+      const code = e?.error ?? '';
+      if (code === 'not-allowed' || code === 'service-not-allowed') { setTyping(true); setMicMessage('Mic ki permission nahi mili. Phone ki browser settings mein Microphone "Allow" karo. Tab tak Type karke jawab do.'); }
+      else if (code === 'no-speech') setMicMessage('Kuch sunai nahi diya. Mic dabakar phir bolo.');
+      else if (code === 'network') { setTyping(true); setMicMessage('Voice ke liye internet chahiye. Type karke jawab do.'); }
+      else if (code !== 'aborted') setMicMessage('Mic nahi chala. Mic dabakar phir try karo, ya Type karo.');
+    };
     rec.current = r;
     setListening(true);
-    try { r.start(); } catch { done(); toast.show('Mic शुरू नहीं हुआ। Mic दबाकर फिर try करो।'); return; }
+    setMicMessage('');
+    try { r.start(); } catch { done(); setMicMessage('Mic shuru nahi hua. Mic dabakar phir try karo.'); return; }
     // Safety net: some phones never fire "end"; stop listening after 12 seconds.
     window.clearTimeout(listenTimer.current);
     listenTimer.current = window.setTimeout(() => { try { r.stop(); } catch { /* already stopped */ } done(); }, 12000);
@@ -211,13 +232,16 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   useEffect(() => {
     const unsubscribe = onVoiceEnded(() => {
       window.clearTimeout(autoListenTimer.current);
-      if (paused || busy || saving || listening || closing.current) return;
+      if (paused || busy || saving || listening || typing || closing.current) return;
+      setAutoPending(true);
       autoListenTimer.current = window.setTimeout(() => {
+        setAutoPending(false);
         if (active.current && !closing.current) listen();
       }, 2000);
     });
     return () => { unsubscribe(); window.clearTimeout(autoListenTimer.current); };
-  }, [paused, busy, saving, listening]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, busy, saving, listening, typing]);
 
   const end = async () => {
     if (saving || closing.current || busy) return;
@@ -231,7 +255,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     const already = classesOn(state, child.id, todayISO()) > 0;
     const counts = minutes >= state.presentMinutes;
     try {
-      const result = await endClass({ protocol:2, revision:revision.current, seconds:secs, childId: child.id, sessionId, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId });
+      const result = await endClass({ protocol:2, revision:revision.current, seconds:secs, childId: child.id, sessionId, history, minutes, bookId: plan.bookId, chapterId: plan.chapterId, mode: plan.mode, contentsNo: plan.contentsNo, focus: plan.focus, chapterIds: plan.chapterIds });
       if (!active.current) return;
       if (result.summaryStatus === 'empty') toast.show('No answers yet. Class closed.');
       else if (result.summaryStatus === 'unavailable') toast.show('Class saved. AI summary unavailable.');
@@ -248,7 +272,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-  const status = paused ? 'Class paused' : busy ? 'AI Teacher · सोच रही हैं…' : listening ? 'AI Teacher · सुन रही हैं, बोलो…' : speaking ? 'AI Teacher · बोल रही हैं' : 'आपकी बारी · mic दबाकर बोलो';
+  const status = paused ? 'Class paused' : busy ? 'AI Teacher · soch rahi hain…' : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? 'AI Teacher · bol rahi hain' : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
   const animate = !paused && (busy || listening || speaking);
 
   return (
@@ -261,7 +285,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
           {String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}
         </span>
-        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { window.clearTimeout(autoListenTimer.current); setPaused(!paused); stopVoice(); }}>
+        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); setPaused(!paused); stopVoice(); }}>
           <Icon name={paused ? 'play' : 'pause'} size={20} color="var(--chalk)" />
         </button>
       </div>
@@ -287,6 +311,13 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         )}
       </div>
 
+      {micMessage && !listening && (
+        <div role="status" className="row" style={{ gap: 8, background: '#3B2A12', color: '#FFE2C2', borderRadius: 14, padding: '8px 12px', fontSize: 13, lineHeight: 1.4 }}>
+          <span className="grow">{micMessage}</span>
+          {!typing && <button className="btn chalk" style={{ width: 'auto', height: 36, padding: '0 12px', fontSize: 12 }} onClick={() => setTyping(true)}>⌨ Type</button>}
+        </div>
+      )}
+      {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
       {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">तुमने कहा: </span>{heard}</div>}
       {(turn?.text || turn?.say) && (
         <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.text || turn.say}</div>

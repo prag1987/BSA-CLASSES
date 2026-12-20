@@ -40,11 +40,16 @@ export async function recoverClass(childId:string) {
   return saved;
 }
 
-export async function teacherTurn(input: { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
+export type ClassMode = 'class' | 'practice' | 'test' | 'revision';
+export type ClassExtras = { mode?: ClassMode; contentsNo?: number; focus?: string[]; chapterIds?: string[] };
+/** A class that another screen (copy check, weekly test, exam prep) asks the classroom to start next. */
+export const nextClass: { plan: null | ({ label: string; bookId?: string; chapterId?: string } & ClassExtras) } = { plan: null };
+
+export async function teacherTurn(input: ClassExtras & { action: 'start' | 'reply'; revision:number; seconds:number; label:string; protocol:2; help?:boolean; sessionId: string; childId: string; history: Turn[]; message?: string; image?: string; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input, TeacherTurn>('teach')(input)).data;
 }
 
-export async function endClass(input: { revision:number; seconds:number; protocol:2; sessionId: string; childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
+export async function endClass(input: ClassExtras & { revision:number; seconds:number; protocol:2; sessionId: string; childId: string; history: Turn[]; minutes: number; subject?: string; bookId?: string; chapterId?: string }) {
   return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string; summaryStatus: string }>('teach')({ ...input, action: 'end' })).data;
 }
 

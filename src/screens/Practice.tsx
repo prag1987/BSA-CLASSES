@@ -1,9 +1,10 @@
+import { WeeklyTestLive, ExamPrepLive } from './TestsLive';
 import { useLearning } from '../learning';
 import { useState } from 'react';
 import { Doodles, Header, Icon, useToast } from '../components';
 import { useActiveChild, useStore } from '../store';
 import { go } from '../router';
-import { checkCopy, photoToBase64, type CopyResult } from '../engine';
+import { checkCopy, nextClass, photoToBase64, type CopyResult } from '../engine';
 
 const scoreColor = (r: number, hi = 0.8, mid = 0.6) => (r >= hi ? 'var(--ok-text)' : r >= mid ? 'var(--peach)' : 'var(--bad-text)');
 
@@ -76,12 +77,26 @@ function CopyCheckLive() {
     <div className="screen green" style={{ gap: 12 }}>
       <Header back="home" title="Copy check" sub={`${child.name} · photo से homework जाँच`} right={res && res.total > 0 ? <span style={{ fontSize: 13, fontWeight: 700, padding: '6px 10px', borderRadius: 10, background: '#2a5c48' }}>{res.correct} of {res.total} सही</span> : undefined} />
 
-      {!res && data?.homework.some(t=>t.status!=='complete') && <label>Check homework
-        <select disabled={busy} style={{width:'100%',height:44}} value={taskId} onChange={e=>choose(e.target.value)}>
-          <option value="">Other / school copy</option>
-          {data.homework.filter(t=>t.status!=='complete').map(t=><option key={t.id} value={t.id}>{t.subject} · {t.prompt}</option>)}
-        </select>{data.homework.find(t=>t.id===taskId)?.prompt}</label>}
-      {res?.taskStatus && <p>{res.taskStatus==='complete'?'Homework complete':'Homework still open · check answers and show the full exercise'}</p>}
+      {!res && !!data?.homework.some(t=>t.status!=='complete') && (
+        <section className="card chalk col" style={{ gap: 8, padding: 14 }}>
+          <b style={{ fontSize: 14 }}>Kaun sa kaam check karna hai?</b>
+          {data.homework.filter(t=>t.status!=='complete').map(t=>(
+            <button key={t.id} disabled={busy} onClick={()=>choose(taskId===t.id?'':t.id)} aria-pressed={taskId===t.id}
+              className="row" style={{ gap: 10, minHeight: 48, borderRadius: 12, border: 0, padding: '8px 10px', textAlign: 'left', background: taskId===t.id ? '#FFE3CF' : '#EEF2EC', boxShadow: taskId===t.id ? 'inset 0 0 0 2px var(--orange)' : 'none', color: 'var(--green)' }}>
+              <span className="pill" style={{ background: t.status==='retry' ? '#C9302C' : '#B5651D', color: '#fff', flex: 'none' }}>{t.status==='retry' ? 'Dobara' : 'Homework'}</span>
+              <span className="grow" style={{ fontSize: 14 }}>{t.subject} · {t.prompt}{t.feedback ? <span style={{ display: 'block', fontSize: 12, color: '#7A4A1D' }}>{t.feedback}</span> : null}</span>
+              <span aria-hidden="true">{taskId===t.id ? '✓' : ''}</span>
+            </button>
+          ))}
+          <span className="small" style={{ color: '#3D5C4F' }}>{taskId ? 'Isi homework ki photo lo.' : 'Koi nahi chuna: school copy ki tarah check hoga.'}</span>
+        </section>
+      )}
+      {res?.taskStatus && (
+        <div className="card col" style={{ gap: 4, padding: 12, background: res.taskStatus==='complete' ? '#0E7C69' : '#7A3B12' }}>
+          <b>{res.taskStatus==='complete' ? '✅ Homework complete!' : '↻ Homework abhi baaki hai'}</b>
+          {res.taskStatus!=='complete' && <span className="small">Galat sawal theek karo aur poori exercise ki photo dobara bhejo.</span>}
+        </div>
+      )}
       {!res && (
         <>
           <div className="row" style={{ gap: 8 }}>
@@ -148,6 +163,15 @@ function CopyCheckLive() {
             })}
           </div>
           {res.neatness && <span className="note">✍ {res.neatness}</span>}
+          {(() => {
+            const wrong = res.items.filter((q) => !q.uncertain && !q.correct);
+            return wrong.length > 0 ? (
+              <button className="btn primary" style={{ height: 52 }} onClick={() => {
+                nextClass.plan = { label: `Practice · ${wrong.length} galat sawal`, mode: 'practice', focus: wrong.slice(0, 8).map((q) => `${q.question} | child wrote: ${q.childAnswer}${q.fix ? ` | correct idea: ${q.fix}` : ''}`) };
+                go('classroom');
+              }}>✏ Galat sawalon ki practice karo ({wrong.length})</button>
+            ) : res.total > 0 ? <div className="card chalk" style={{ textAlign: 'center', fontWeight: 700 }}>🌟 Sab sahi! Bahut badhiya.</div> : null;
+          })()}
           <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={restart}>नई copy check करो</button>
         </>
       )}
@@ -217,6 +241,11 @@ function CopyCheckSample() {
 }
 
 export function WeeklyTests() {
+  const { state } = useStore();
+  return state.mode === 'cloud' ? <WeeklyTestLive /> : <WeeklyTestsSample />;
+}
+
+function WeeklyTestsSample() {
   const [day, setDay] = useState(0);
   const plan = [
     { dow: 'Mon', title: 'Maths test', mark: '+−', color: '#FF6B2C', detail: 'Chapters from this week’s class. Teacher reads each question aloud; write on your copy, then show the photo.', tags: ['10 questions', '15 min', 'No hints'], test: true },
@@ -272,6 +301,11 @@ export function WeeklyTests() {
 }
 
 export function ExamPrep() {
+  const { state } = useStore();
+  return state.mode === 'cloud' ? <ExamPrepLive /> : <ExamPrepSample />;
+}
+
+function ExamPrepSample() {
   const [mode, setMode] = useState(0);
   const panels = [
     { label: 'Revise', kicker: 'Today’s revision · 20 min', title: 'Weakest first: Science, then Maths', steps: ['Science · quick recap of this term', 'Maths · 5 fraction questions', 'Redo 2 old mistakes'], cta: 'Start revision' },
