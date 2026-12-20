@@ -3,7 +3,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { cloud } from './store';
 
 export type Turn = { role: 'teacher' | 'child'; text: string };
-export type TeacherTurn = { say: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
+export type TeacherTurn = { say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
 export type CopyResult = {
   pages: number;
   subject: string; readable: boolean; praise: string; neatness: string; correct: number; total: number;

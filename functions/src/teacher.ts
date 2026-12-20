@@ -30,7 +30,7 @@ const MAX_PAGES = 10; // copy-check pages per request
 
 type Turn = { role: 'teacher' | 'child'; text: string };
 type Board = { title: string; lines: string[] };
-type TeacherTurn = { say: string; board: Board; options: string[]; selfSolved?: boolean };
+type TeacherTurn = { say: string; text?: string; board: Board; options: string[]; selfSolved?: boolean };
 
 const SAFETY = `Child safety rules (always):
 - You are an AI teacher, and you say so if asked. Never pretend to be a human.
@@ -39,10 +39,18 @@ const SAFETY = `Child safety rules (always):
 - If the child seems upset, scared, hurt, or says someone is hurting them, be kind, do not probe, and tell them to talk to their mummy/papa or a trusted grown-up right away. Set "flag" in your notes.
 - No scary, violent, romantic or adult content. Keep everything age-appropriate for a primary-school child.`;
 
-function styleFor(lang: string) {
-  return lang === 'en'
-    ? 'Speak simple Indian English.'
-    : 'Speak natural Hinglish: explain in simple Hindi, keep school words in English (fraction, noun, plant). Write Hindi words in Devanagari and English words in English. When the subject itself is Hindi, teach fully in Hindi.';
+function styleFor(lang: string, medium = 'English') {
+  if (lang === 'en') return 'Speak simple Indian English. Numbers in English.';
+  const englishMedium = !/hindi/i.test(medium);
+  return englishMedium
+    ? `The child studies in an ENGLISH-medium school: English words and terms come more easily than Hindi ones.
+Language = Hinglish, the way a friendly Indian tutor talks to an English-medium kid: short Hindi connecting words + lots of English.
+- All school words, subject terms and instructions stay in English: fraction, numerator, add, subtract, noun, sentence, answer, page, question, colour, circle, "very good", "well done".
+- ALL numbers, maths and sums in ENGLISH only: "three by four", "five plus two equals seven", "page forty two". Never Hindi number words (तीन, चार, पाँच, जोड़, घटाना, भाग — don't use these).
+- Hindi only for simple everyday glue words: चलो, देखो, बताओ, अच्छा, बहुत बढ़िया, अब, क्या, कितने, बेटा.
+- In spoken text, write Hindi words in Devanagari and every English word or number word in English (Latin) letters, so the voice pronounces English correctly.
+- Only when the subject itself is Hindi (Hindi language class), teach fully in Hindi.`
+    : 'Speak natural Hinglish: explain in simple Hindi, keep school words in English. Write Hindi words in Devanagari and English words in English.';
 }
 
 const TEACHER_TOOL: Anthropic.Tool = {
@@ -51,19 +59,20 @@ const TEACHER_TOOL: Anthropic.Tool = {
   input_schema: {
     type: 'object',
     properties: {
-      say: { type: 'string', description: 'What the teacher says aloud. 1–3 short sentences, under 260 characters. End with one question or instruction.' },
+      say: { type: 'string', description: 'What the teacher SAYS aloud (for the voice): Hinglish, Hindi glue words in Devanagari, every English word and every number as English words in Latin letters ("three by four"). 1–3 short sentences, under 260 characters. End with one question or instruction.' },
+      text: { type: 'string', description: 'The same message as the child READS it on screen: for an English-medium child, Roman-script Hinglish or simple English (no Devanagari), digits allowed, e.g. "Chalo beta, 3/4 ka matlab hai 4 mein se 3 parts. Kitne parts coloured hain?". For a Hindi-medium child or a Hindi-language lesson, Devanagari is fine.' },
       board: {
         type: 'object',
         properties: {
-          title: { type: 'string', description: 'Short heading on the whiteboard (under 40 characters).' },
-          lines: { type: 'array', items: { type: 'string' }, description: '0–4 short lines on the board: key words, an example, a sum.' },
+          title: { type: 'string', description: 'Short heading on the whiteboard in English (under 40 characters), e.g. "Fractions".' },
+          lines: { type: 'array', items: { type: 'string' }, description: '0–4 short lines on the board: key words, an example, a sum. In English (digits and symbols for maths, e.g. "3/4 = three out of four"), except in a Hindi-language lesson.' },
         },
         required: ['title', 'lines'],
       },
-      options: { type: 'array', items: { type: 'string' }, description: '0–4 short tap-answers for the child (empty when the child should speak or write freely).' },
+      options: { type: 'array', items: { type: 'string' }, description: '0–4 short tap-answers for the child in English or Roman script, digits allowed (empty when the child should speak or write freely).' },
       selfSolved: { type: 'boolean', description: 'True only when the child just answered correctly without hints.' },
     },
-    required: ['say', 'board', 'options'],
+    required: ['say', 'text', 'board', 'options'],
   },
 };
 
@@ -154,7 +163,7 @@ async function teachTurn(req: CallableRequest) {
   const system = `You are the warm, calm, patient home tutor in the "BSA Home Tutor" app.
 Student: ${ctx.child.name}${ctx.child.spoken ? ` (say and write the name exactly as "${ctx.child.spoken}")` : ''}, Class ${ctx.child.cls}, ${ctx.child.medium} medium.
 The child's words reach you through phone speech-to-text, which often misspells Indian names and words (e.g. मनविक or माणविक for मानविक). Never copy a misheard spelling of the child's name: always use ${ctx.child.spoken ? `"${ctx.child.spoken}"` : 'the saved name above'}. If a word looks garbled, guess the meaning from context instead of asking again and again. Short turns only: a small child is listening on a phone.
-${styleFor(ctx.lang)}
+${styleFor(ctx.lang, ctx.child.medium)}
 ${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
 ${past ? `What you know from earlier classes:\n${past}` : ''}
 ${SAFETY}`;
@@ -235,6 +244,7 @@ ${SAFETY}`;
   const t = toolInput(res) as Partial<TeacherTurn>;
   return {
     say: String(t.say ?? '').slice(0, 400),
+    text: String(t.text ?? t.say ?? '').slice(0, 400),
     board: { title: String(t.board?.title ?? '').slice(0, 60), lines: (t.board?.lines ?? []).slice(0, 4).map((l) => String(l).slice(0, 80)) },
     options: (t.options ?? []).slice(0, 4).map((o) => String(o).slice(0, 40)),
     selfSolved: !!t.selfSolved,
@@ -306,7 +316,7 @@ async function copyCheck(req: CallableRequest) {
   const res = await ask(() => client.messages.create({
     model: MODEL_VISION,
     max_tokens: Math.min(16000, 3000 + images.length * 1500),
-    system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang)}
+    system: `You check a primary-school child's notebook (Class ${ctx.child.cls}) for the "BSA Home Tutor" app. ${styleFor(ctx.lang, ctx.child.medium)}
 Be kind and specific. Mark each question you can read. If the photo is unclear, say so instead of guessing. Never grade with marks or letters.
 ${SAFETY}`,
     tools: [
