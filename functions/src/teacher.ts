@@ -7,6 +7,7 @@ import { needsOrientation, readMemory, teacherNotes, commitLesson, pickSpecial, 
 import { lessonPhase, emptyProgress, attemptFor, type Progress, type Verdict } from './pedagogy';
 import { checkpoint, checkVersion, type Snapshot } from './checkpoint';
 import Anthropic from '@anthropic-ai/sdk';
+import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
@@ -431,6 +432,18 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
   const key=(sources:Source[])=>JSON.stringify(sources.map(f=>[f.path,f.start,f.end]));
   const briefKey=key(files);
   if(ch.brief && ch.briefKey===briefKey)return {...base,brief:ch.brief};
+  // Same pages read before (re-uploaded by mistake, moved, or deleted and added again)? Reuse that reading.
+  const fp=files.map(f=>[(f as Source&{src?:string;digest?:string}).src||(f as {digest?:string}).digest||f.path,f.start??null,f.end??null]);
+  const cacheRef=fp.every(x=>!String(x[0]).includes('/'))?db.doc(`families/${uid}/briefCache/${createHash('sha256').update(JSON.stringify(fp)).digest('hex')}`):null;
+  const cached=cacheRef?await cacheRef.get():null;
+  if(cached?.exists){
+    const brief=String(cached.get('brief')||'');
+    if(brief){
+      await chRef.update({brief,briefKey,briefFiles:files.length,briefAt:FieldValue.serverTimestamp(),briefReused:true}).catch(()=>undefined);
+      if(onProgress)await onProgress(files.length,files.length).catch(()=>undefined);
+      return {...base,brief};
+    }
+  }
   const bucket=getStorage().bucket();
   const parts:string[]=[];
   let content:Anthropic.ContentBlockParam[]=[];
@@ -466,6 +479,7 @@ async function chapterBrief(client: Anthropic, uid: string, bookId: string, chap
     if(!current.exists||key(current.get('files')??[])!==briefKey)throw new HttpsError('aborted','Chapter changed. Reopen.');
     tx.update(chRef,{brief,briefKey,briefFiles:files.length,briefAt:FieldValue.serverTimestamp()});
   });
+  if(cacheRef)await cacheRef.set({brief,at:FieldValue.serverTimestamp()}).catch(()=>undefined);
   return {...base,brief};
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ChildChips, Icon, LoadError, useToast } from '../components';
 import { useStore } from '../store';
 import { CLASS3_BOOKS } from '../data';
-import { gaps, mergePages } from '../bookPages';
+import { gaps, mergePages, sha256 } from '../bookPages';
 import { BriefProgress } from './BriefProgress';
 import { previewLabels, addBooks, addChapter, deleteChapter, fileUrl, saveContents, useBooks, useChapters, chapterReady, briefInfo, retryBrief, useAllBooks, moveChapter, updateBook, deleteBook, type BookDoc, type ChapterDoc } from '../library';
 
@@ -273,6 +273,8 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
   const [scanning, scan] = useState(false);
   const [notice, notify] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [srcs, setSrcs] = useState<string[]>([]);
+  const [dupes, setDupes] = useState('');
   const [dragging, drag] = useState(false);
   const [transfer, setTransfer] = useState<UploadTask | null>(null);
   const [paused, pause] = useState(false);
@@ -280,7 +282,7 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
-  const add = (list: FileList | null) => {
+  const add = async (list: FileList | null) => {
     if (!list?.length) return;
     const ok = Array.from(list).filter((f) => f.type.startsWith('image/') || f.type === 'application/pdf');
     const big = ok.find((f) => f.type === 'application/pdf' && f.size > MAX_PDF_MB * 1024 * 1024);
@@ -288,8 +290,22 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
     if (!ok.length) { setError('सिर्फ़ photo या PDF चुनें।'); return; }
     if (files.length + ok.length > MAX_FILES) { setError(`एक chapter में ज़्यादा से ज़्यादा ${MAX_FILES} files।`); return; }
     setError('');
-    setFiles((f) => [...f, ...ok]);
-    setRanges((r) => [...r, ...ok.map(() => ({ start: 0, end: 0 }))]);
+    // Same file already in this book (any chapter)? Don't upload it again: the teacher has it.
+    const known = new Map<string, ChapterDoc>();
+    chapters.forEach((c) => c.files.forEach((f) => { if (f.src) known.set(f.src, c); }));
+    const keep: File[] = [], keepSrc: string[] = [], skipped: string[] = [];
+    for (const f of ok) {
+      const h = await sha256(f).catch(() => '');
+      const hit = h ? known.get(h) : undefined;
+      if (hit) skipped.push(`${f.name} पहले से Ch ${hit.no} "${hit.title}" में है${chapterReady(hit) ? ' (Priya Ma\'am पढ़ चुकी हैं)' : ''}`);
+      else if (h && (srcs.includes(h) || keepSrc.includes(h))) skipped.push(`${f.name} दो बार चुनी गई`);
+      else { keep.push(f); keepSrc.push(h); }
+    }
+    setDupes(skipped.length ? `⚠ ${skipped.join(' · ')}। ये file दोबारा upload नहीं होगी।` : '');
+    if (!keep.length) return;
+    setFiles((f) => [...f, ...keep]);
+    setSrcs((x) => [...x, ...keepSrc]);
+    setRanges((r) => [...r, ...keep.map(() => ({ start: 0, end: 0 }))]);
   };
 
   const read = async () => {
@@ -316,12 +332,15 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
     missing = gaps(mergePages(existing?.files ?? [], ranges.map((r, i) => ({ ...r, path: 'new' + i, type: 'image', name: '' }))));
   } catch (e) { warning = (e as Error).message; }
   const allNumbered = ranges.length > 0 && ranges.every((r) => r.start > 0 && r.end >= r.start);
+  const overlapOther = chapters.filter((c) => c.no !== n).flatMap((c) => c.files.filter((f) => f.start && ranges.some((r) => r.start && r.start <= (f.end ?? f.start!) && r.end >= f.start!)).map(() => c))
+    .filter((c, i, a) => a.indexOf(c) === i);
+  if (!warning && overlapOther.length) warning = `ये pages पहले से ${overlapOther.map((c) => `Ch ${c.no} "${c.title}"`).join(', ')} में हैं। Page number या chapter number check करो।`;
 
   const save = async () => {
     if (!n || n < 1 || !files.length || warning || !allNumbered) return;
     setStep(4); pause(false); setProgress([0, 1]); setError('');
     try {
-      await addChapter(bookId, n, title.trim(), files, ranges, (d, t) => setProgress([d, t]), setTransfer);
+      await addChapter(bookId, n, title.trim(), files, ranges, (d, t) => setProgress([d, t]), setTransfer, srcs);
       const pages = [...ranges].sort((a, b) => a.start - b.start).map((r) => (r.start === r.end ? r.start : `${r.start}–${r.end}`)).join(', ');
       setDone(`Ch ${n}${title.trim() ? ` · ${title.trim()}` : ''} · pages ${pages}`);
     } catch (e) {
@@ -350,7 +369,7 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
       <span className="small muted">Priya Ma'am अब ये chapter check कर रही हैं; chapter list में % और बचे minutes दिखेंगे। "✓ Teacher तैयार" होते ही बच्चा class में ये chapter चुन सकेगा।</span>
       <div className="row" style={{ gap: 8, width: '100%' }}>
         <button className="btn" style={ghost} onClick={() => onDone(`Ch ${n} saved ✓`)}>Done</button>
-        <button className="btn primary" style={{ height: 48, flex: 1 }} onClick={() => { setDone(''); setFiles([]); setRanges([]); setNo(''); setTitle(''); setProgress(null); notify(''); setStep(1); }}>एक और chapter</button>
+        <button className="btn primary" style={{ height: 48, flex: 1 }} onClick={() => { setDone(''); setFiles([]); setSrcs([]); setDupes(''); setRanges([]); setNo(''); setTitle(''); setProgress(null); notify(''); setStep(1); }}>एक और chapter</button>
       </div>
     </div>
   );
@@ -396,7 +415,9 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
               <input id="ch-title" style={box} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="जैसे Money" maxLength={80} autoComplete="off" />
             </div>
           </div>
-          {existing && <span className="small">Ch {existing.no} पहले से है ({existing.files.length} files)। नए pages उसी में जुड़ेंगे।</span>}
+          {existing && (chapterReady(existing)
+            ? <span role="alert" className="note" style={{ boxShadow: 'inset 0 0 0 2px #14A38B' }}>✓ Ch {existing.no} "{existing.title}" पहले से है और Priya Ma'am इसे पढ़ चुकी हैं ({existing.files.length} files)। दोबारा upload की ज़रूरत नहीं; सिर्फ़ छूटे हुए pages जोड़ने हों तो आगे बढ़ो।</span>
+            : <span className="small">Ch {existing.no} पहले से है ({existing.files.length} files)। नए pages उसी में जुड़ेंगे।</span>)}
           <div className="row" style={{ gap: 8 }}>
             <button className="btn" style={ghost} onClick={() => onDone()}>Cancel</button>
             <button className="btn primary" style={{ height: 48, flex: 1 }} disabled={!n} onClick={() => setStep(2)}>अगला →</button>
@@ -427,10 +448,11 @@ function ChapterForm({ book, chapters, start, onDone }: { book: BookDoc; chapter
             <div key={i} className="row" style={{ gap: 8, fontSize: 13, background: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: '6px 10px' }}>
               <span className="muted" style={{ width: 22 }}>{i + 1}</span>
               <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.type === 'application/pdf' ? '📄 ' : '🖼 '}{f.name}</span>
-              <button aria-label={`${f.name} हटाओ`} onClick={() => { setFiles((x) => x.filter((_, j) => j !== i)); setRanges((x) => x.filter((_, j) => j !== i)); }} style={{ border: 0, background: 'transparent', color: '#fff', fontSize: 18, width: 36, height: 36 }}>×</button>
+              <button aria-label={`${f.name} हटाओ`} onClick={() => { setFiles((x) => x.filter((_, j) => j !== i)); setRanges((x) => x.filter((_, j) => j !== i)); setSrcs((x) => x.filter((_, j) => j !== i)); }} style={{ border: 0, background: 'transparent', color: '#fff', fontSize: 18, width: 36, height: 36 }}>×</button>
             </div>
           ))}
           <span className="note">हर page की photo सीधी और साफ़ लें, या पूरा chapter एक PDF में। एक बार में एक ही chapter। ज़्यादा से ज़्यादा {MAX_FILES} files।</span>
+          {dupes && <div role="alert" style={{ background: '#14A38B', color: '#fff', borderRadius: 12, padding: '8px 10px', fontSize: 13, fontWeight: 600 }}>{dupes}</div>}
           {error && <div role="alert" style={{ background: 'var(--peach)', color: 'var(--ink)', borderRadius: 12, padding: '8px 10px', fontSize: 13, fontWeight: 600 }}>{error}</div>}
           <div className="row" style={{ gap: 8 }}>
             <button className="btn" style={ghost} onClick={() => setStep(1)}>← पीछे</button>

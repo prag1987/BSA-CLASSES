@@ -1,7 +1,9 @@
 import {runTransaction,serverTimestamp,getDocFromServer,deleteField,type DocumentReference} from 'firebase/firestore';
 import {uploadBytesResumable,type UploadTask,getMetadata,deleteObject,ref,type FirebaseStorage} from 'firebase/storage';
 
-export type PageFile={path:string;type:'pdf'|'image';name:string;start?:number;end?:number;digest?:string};
+export type PageFile={path:string;type:'pdf'|'image';name:string;start?:number;end?:number;digest?:string;src?:string};
+/** SHA-256 of a file's bytes (hex). `src` = hash of the parent's original file, used to spot the same file uploaded again. */
+export async function sha256(b:Blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');}
 export type PageRange={start:number;end:number};
 export function mergePages(old:PageFile[],incoming:PageFile[]){
   const sorted=[...old,...incoming].sort((a,b)=>(a.start??Infinity)-(b.start??Infinity));
@@ -9,11 +11,11 @@ export function mergePages(old:PageFile[],incoming:PageFile[]){
   const hashes=new Set<string>();
   let end=0;
   for(const f of sorted){
-    if(f.digest && hashes.has(f.digest))throw Error('File already saved');
+    if(f.digest && hashes.has(f.digest))throw Error('ये file पहले से इसी chapter में है');
     if(f.digest)hashes.add(f.digest);
     if(f.start==null)continue;
     if(!Number.isInteger(f.start)||!Number.isInteger(f.end)||f.start<1||!f.end||f.end<f.start||f.end>9999)throw Error('Check printed page number');
-    if(f.start<=end)throw Error('Duplicate or overlapping pages: '+f.start);
+    if(f.start<=end)throw Error('Page '+f.start+' पहले से इस chapter में है');
     end=f.end;
   }
   return sorted;
@@ -29,7 +31,7 @@ export function gaps(files:PageFile[]){
 
 // Never create an empty chapter. Keep uploads immutable and publish the manifest atomically.
 export async function persistPages(chapter:DocumentReference, storage:FirebaseStorage, no:number, title:string,
-  inputs:{body:Blob;name:string;type:'image'|'pdf';range:PageRange}[],progress:(n:number,total:number)=>void,
+  inputs:{body:Blob;name:string;type:'image'|'pdf';range:PageRange;src?:string}[],progress:(n:number,total:number)=>void,
   controls?:(task:UploadTask|null)=>void){
   if (!inputs.length) throw Error('No pages');
   const uploaded:PageFile[]=[];
@@ -38,7 +40,7 @@ export async function persistPages(chapter:DocumentReference, storage:FirebaseSt
     const bytes=inputs.reduce((sum,i)=>sum+i.body.size,0);
     let sent=0;
     for(const input of inputs){
-      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await input.body.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+      const digest=await sha256(input.body);
       const path=chapter.path.replace('/chapters/','/')+'/'+crypto.randomUUID()+(input.type==='pdf'?'.pdf':'.jpg');
       const file=ref(storage,path);
       const task=uploadBytesResumable(file,input.body,{contentType:input.type==='pdf'?'application/pdf':'image/jpeg'});
@@ -46,7 +48,7 @@ export async function persistPages(chapter:DocumentReference, storage:FirebaseSt
       const off=task.on('state_changed',s=>progress(sent+s.bytesTransferred,bytes));
       try { await task; } finally { off(); controls?.(null); }
       sent+=input.body.size;
-      uploaded.push({path,type:input.type,name:input.name.slice(0,80),digest,...input.range});
+      uploaded.push({path,type:input.type,name:input.name.slice(0,80),digest,...(input.src?{src:input.src}:{}),...input.range});
       const meta=await getMetadata(file);
       if(!meta.size || meta.size!==input.body.size)throw Error('File verification failed');
       progress(sent,bytes);

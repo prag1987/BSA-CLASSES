@@ -121,7 +121,7 @@ export async function previewLabels(file: File) {
 }
 
 export async function addChapter(bookId:string, no:number, title:string, files:File[],
-  ranges:PageRange[], onProgress:(done:number,total:number)=>void, controls:(task:import('firebase/storage').UploadTask|null)=>void) {
+  ranges:PageRange[], onProgress:(done:number,total:number)=>void, controls:(task:import('firebase/storage').UploadTask|null)=>void, srcs:string[]=[]) {
   const chapters=collection(booksCol(),bookId,'chapters');
   const existing=await getDocsFromServer(query(chapters,where('no','==',no)));
   if(existing.size>1)throw Error('Multiple chapters with this number. Review existing records first.');
@@ -129,7 +129,7 @@ export async function addChapter(bookId:string, no:number, title:string, files:F
   const uploads=[];
   for(const [i,f] of files.entries()){
     const pdf=f.type==='application/pdf';
-    uploads.push({name:f.name,body:pdf?f:await shrink(f),type:pdf?'pdf' as const:'image' as const,range:ranges[i]});
+    uploads.push({name:f.name,body:pdf?f:await shrink(f),type:pdf?'pdf' as const:'image' as const,range:ranges[i],src:srcs[i]});
   }
   await persistPages(chapter,storage(),no,title,uploads,onProgress,controls);
 }
