@@ -282,7 +282,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const chip = { height: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-  const status = paused ? 'Class paused' : busy ? 'AI Teacher · soch rahi hain…' : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? 'AI Teacher · bol rahi hain' : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
+  const status = paused ? 'Class paused' : busy ? (!turn && plan.chapterId ? "Priya Ma'am · book check kar rahi hain…" : "Priya Ma'am · soch rahi hain…") : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? "Priya Ma'am · bol rahi hain" : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
   const animate = !paused && (busy || listening || speaking);
 
   return (
@@ -312,7 +312,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
       <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 8px #8A5A33, 0 0 0 10px #6B4224, inset 0 0 40px rgba(0,0,0,0.25)', margin: '8px 6px 4px', padding: '18px 16px', minHeight: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
         {!turn ? (
-          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? 'Teacher आ रही हैं…' : 'नमस्ते!'}</span>
+          <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? "Priya Ma'am book check kar rahi hain…" : "Priya Ma'am aa rahi hain…") : 'Namaste!'}</span>
         ) : (
           <>
             <span className="serif" style={{ fontSize: 24 }}>{turn.board.title}</span>

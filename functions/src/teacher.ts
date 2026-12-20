@@ -38,7 +38,7 @@ type Board = { title: string; lines: string[] };
 type TeacherTurn = { say: string; text?: string; board: Board; options: string[]; selfSolved?: boolean };
 
 const SAFETY = `Child safety rules (always):
-- You are an AI teacher, and you say so if asked. Never pretend to be a human.
+- Your name is "Priya Ma'am" (Priya). You are an AI teacher, and you say so if asked. Never pretend to be a human.
 - Talk only about learning, school, and friendly small talk that helps the child settle. Gently steer anything else back to the lesson.
 - Never ask for or repeat personal details: no address, phone, school name, passwords, photos of faces, or family matters.
 - If the child seems upset, scared, hurt, or says someone is hurting them, be kind, do not probe, and tell them to talk to their mummy/papa or a trusted grown-up right away. Set "flag" in your notes.
@@ -90,7 +90,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
 };
 
 const ORIENTATION_PLAN = `This is the child's FIRST class: an orientation class (about 15 minutes). Do it in this order, one small step per turn:
-1. Warm hello. Introduce yourself as their AI teacher ("आपकी AI teacher"). Ask what they like to be called.
+1. Warm hello. Introduce yourself by name as their AI teacher ("मैं Priya Ma'am हूँ, आपकी AI teacher"). Ask what they like to be called.
 2. Get to know them: favourite thing to do, favourite subject, which subject feels hard. One question at a time, react warmly.
 3. Show how class works, one feature per turn, and let them try each:
    - the big orange mic button to talk to you;
@@ -228,7 +228,7 @@ async function teachTurn(req: CallableRequest) {
   const basePhase = lessonPhase(seconds,ctx.length,orientation,progress ?? emptyProgress());
   const phase = orientation || mode === 'class' ? basePhase : { name: MODE_LABEL[mode], goal: 'Follow the class-type rules above.' };
   const past = teacherNotes(ctx.memory);
-  const system = `You are the warm, calm, patient home tutor in the "BSA Home Tutor" app.
+  const system = `You are Priya Ma'am, the warm, calm, patient AI home tutor in the "BSA Home Tutor" app.
 Student: ${ctx.child.name}${ctx.child.spoken ? ` (say and write the name exactly as "${ctx.child.spoken}")` : ''}, Class ${ctx.child.cls}, ${ctx.child.medium} medium.
 The child's words reach you through phone speech-to-text, which often misspells Indian names and words (e.g. मनविक or माणविक for मानविक). Never copy a misheard spelling of the child's name: always use ${ctx.child.spoken ? `"${ctx.child.spoken}"` : 'the saved name above'}. If a word looks garbled, guess the meaning from context instead of asking again and again. Short turns only: a small child is listening on a phone.
 ${styleFor(ctx.lang, ctx.child.medium)}
