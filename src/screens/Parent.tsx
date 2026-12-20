@@ -1,3 +1,4 @@
+import { LibraryLive } from './LibraryLive';
 import { enablePush } from '../notify';
 import { useState } from 'react';
 import { ChildChips, Doodles, Icon, Medal, Toggle, badgeFor, useToast } from '../components';
@@ -318,6 +319,11 @@ export function ReportCard() {
 }
 
 export function BookLibrary() {
+  const { state } = useStore();
+  return state.mode === 'cloud' ? <LibraryLive header={<ParentHeader title="Book library" current="library" />} /> : <BookLibrarySample />;
+}
+
+function BookLibrarySample() {
   const { state } = useStore();
   const toast = useToast();
   const [school, setSchool] = useState(0);

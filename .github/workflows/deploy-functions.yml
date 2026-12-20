@@ -16,6 +16,7 @@ on:
       - 'functions/**'
       - 'firestore.rules'
       - 'firestore.indexes.json'
+      - 'storage.rules'
       - 'firebase.json'
       - '.github/workflows/deploy-functions.yml'
   workflow_dispatch:
@@ -69,4 +70,4 @@ jobs:
           sync RESEND_API_KEY "${RESEND_API_KEY:-}"
 
       - name: Deploy functions and Firestore rules
-        run: $FIREBASE_CLI deploy --only functions,firestore --project "$PROJECT" --force --non-interactive
+        run: $FIREBASE_CLI deploy --only functions,firestore,storage --project "$PROJECT" --force --non-interactive

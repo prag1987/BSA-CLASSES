@@ -5,6 +5,7 @@
 // details, or face photos. Photos of book pages and copies are read and then dropped (not stored).
 import Anthropic from '@anthropic-ai/sdk';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 
@@ -139,7 +140,7 @@ function readImage(raw: unknown): string | null {
   return b64;
 }
 
-export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '512MiB', maxInstances: 5 }, (req) => explain(teachTurn(req)));
+export const teach = onCall({ region: 'asia-south1', secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '1GiB', maxInstances: 5 }, (req) => explain(teachTurn(req)));
 
 async function teachTurn(req: CallableRequest) {
   const uid = req.auth?.uid;
@@ -157,6 +158,11 @@ async function teachTurn(req: CallableRequest) {
   const image = readImage(req.data?.image);
   const minutes = Math.max(0, Math.min(240, Number(req.data?.minutes) || 0));
 
+  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
+  const bookId = typeof req.data?.bookId === 'string' ? req.data.bookId : '';
+  const chapterId = typeof req.data?.chapterId === 'string' ? req.data.chapterId : '';
+  const lesson = !orientation && bookId && chapterId ? await chapterBrief(client, uid, bookId, chapterId) : null;
+
   const past = ctx.lessons
     .map((l) => `- ${l.kind === 'orientation' ? 'Orientation' : l.topic ?? 'Class'}: ${l.summary ?? ''}${l.profile ? ` Profile: ${JSON.stringify(l.profile)}` : ''}`)
     .join('\n');
@@ -164,11 +170,13 @@ async function teachTurn(req: CallableRequest) {
 Student: ${ctx.child.name}${ctx.child.spoken ? ` (say and write the name exactly as "${ctx.child.spoken}")` : ''}, Class ${ctx.child.cls}, ${ctx.child.medium} medium.
 The child's words reach you through phone speech-to-text, which often misspells Indian names and words (e.g. मनविक or माणविक for मानविक). Never copy a misheard spelling of the child's name: always use ${ctx.child.spoken ? `"${ctx.child.spoken}"` : 'the saved name above'}. If a word looks garbled, guess the meaning from context instead of asking again and again. Short turns only: a small child is listening on a phone.
 ${styleFor(ctx.lang, ctx.child.medium)}
-${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
+${orientation ? ORIENTATION_PLAN : LESSON_PLAN}${lesson ? `\nToday's lesson (chosen by the parent): ${lesson.subject} · ${lesson.book} · Chapter ${lesson.no}: ${lesson.title}.
+Teach THIS chapter, in order, from the chapter content below. Start with a 1-line warm-up linking it to the child's life, then go idea by idea, ask questions from the chapter's own exercises.
+Chapter content (from the book pages):
+${lesson.brief}` : subject && !orientation ? `\nToday's subject: ${subject}.` : ''}
 ${past ? `What you know from earlier classes:\n${past}` : ''}
 ${SAFETY}`;
 
-  const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value().trim() });
   const convo: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role === 'teacher' ? 'assistant' : 'user', content: t.text }));
 
   if (action === 'end') {
@@ -211,7 +219,10 @@ ${SAFETY}`;
     const doc = {
       childId,
       kind: orientation ? 'orientation' : 'class',
-      subject: subject || null,
+      subject: lesson?.subject ?? (subject || null),
+      bookId: lesson ? bookId : null,
+      chapterId: lesson ? chapterId : null,
+      chapter: lesson ? `${lesson.book} · Ch ${lesson.no}: ${lesson.title}` : null,
       topic: String(s.topic ?? ''),
       summary: String(s.summary ?? ''),
       stuckOn: String(s.stuckOn ?? ''),
@@ -250,6 +261,50 @@ ${SAFETY}`;
     selfSolved: !!t.selfSolved,
     orientation,
   };
+}
+
+// Reads a chapter's uploaded pages once (Sonnet), and saves a text brief on the chapter, so every class turn
+// after that can use the cheap text-only model. Re-made automatically if pages are added later.
+async function chapterBrief(client: Anthropic, uid: string, bookId: string, chapterId: string) {
+  const db = getFirestore();
+  const bookRef = db.doc(`families/${uid}/books/${bookId}`);
+  const chRef = bookRef.collection('chapters').doc(chapterId);
+  const [bookSnap, chSnap] = await Promise.all([bookRef.get(), chRef.get()]);
+  if (!bookSnap.exists || !chSnap.exists) throw new HttpsError('not-found', 'Chapter नहीं मिला');
+  const book = bookSnap.data() as { title: string; subject: string };
+  const ch = chSnap.data() as { no: number; title: string; files?: { path: string; type: string }[]; brief?: string; briefFiles?: number };
+  const files = (ch.files ?? []).filter((f) => f.path.startsWith(`families/${uid}/`));
+  const base = { subject: book.subject, book: book.title, no: ch.no, title: ch.title };
+  if (ch.brief && ch.briefFiles === files.length) return { ...base, brief: ch.brief };
+  if (!files.length) return { ...base, brief: '(No pages uploaded for this chapter yet: teach the topic from the chapter title at the child\'s class level.)' };
+
+  const bucket = getStorage().bucket();
+  const content: Anthropic.ContentBlockParam[] = [];
+  let bytes = 0;
+  for (const [i, f] of files.slice(0, 20).entries()) {
+    const [buf] = await bucket.file(f.path).download();
+    bytes += buf.length;
+    if (bytes > 24 * 1024 * 1024) break; // keep the request under the API size limit
+    content.push({ type: 'text', text: `Page/file ${i + 1}:` });
+    content.push(
+      f.type === 'pdf'
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buf.toString('base64') } }
+        : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: buf.toString('base64') } },
+    );
+  }
+  content.push({
+    type: 'text',
+    text: `These are the pages of "${book.title}" (${book.subject}), Chapter ${ch.no}: ${ch.title}.
+Write a teaching brief for a home tutor, max ~700 words, plain text:
+1) Main ideas in the order the book teaches them (with the book's own examples, numbers and key words).
+2) Every exercise/question on these pages, short, numbered as in the book.
+3) Tricky points where a child may get stuck.
+Do not invent content that is not on the pages.`,
+  });
+  const res = await ask(() => client.messages.create({ model: MODEL_VISION, max_tokens: 6000, messages: [{ role: 'user', content }] }));
+  const brief = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('\n').trim().slice(0, 8000);
+  await chRef.set({ brief, briefFiles: files.length, briefAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { ...base, brief };
 }
 
 // Any unexpected error goes back to the app with its message (instead of a bare "INTERNAL").
