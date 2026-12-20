@@ -1,3 +1,6 @@
+import {getFunctions,httpsCallable} from 'firebase/functions';
+import {getDocsFromServer} from 'firebase/firestore';
+import {persistPages,type PageFile,type PageRange} from './bookPages';
 // Book library (cloud mode): books per class, chapters per book, chapter pages (photos or a PDF) in Firebase Storage.
 // Layout:
 //   Firestore  families/{uid}/books/{bookId}                     { title, subject, cls, createdAt }
@@ -10,7 +13,7 @@ import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'fire
 import { cloud } from './store';
 
 export type BookDoc = { id: string; title: string; subject: string; cls: number };
-export type ChapterFile = { path: string; type: 'image' | 'pdf'; name: string };
+export type ChapterFile = PageFile;
 export type ChapterDoc = { id: string; no: number; title: string; files: ChapterFile[] };
 
 const uid = () => cloud?.auth.currentUser?.uid ?? '';
@@ -18,27 +21,28 @@ const storage = () => getStorage(cloud!.app);
 const booksCol = () => collection(cloud!.db, 'families', uid(), 'books');
 
 export function useBooks(cls: number | undefined) {
-  const [books, setBooks] = useState<BookDoc[] | null>(null);
+  const [books, setBooks] = useState<BookDoc[] | null | undefined>(null);
   useEffect(() => {
+    setBooks(null);
     if (!cloud || !uid() || !cls) return;
     return onSnapshot(
       query(booksCol(), where('cls', '==', cls)),
       (s) => setBooks(s.docs.map((d) => ({ ...(d.data() as Omit<BookDoc, 'id'>), id: d.id })).sort((a, b) => a.subject.localeCompare(b.subject) || a.title.localeCompare(b.title))),
-      () => setBooks([]),
+      () => setBooks(undefined),
     );
   }, [cls]);
   return books;
 }
 
 export function useChapters(bookId: string | null) {
-  const [chapters, setChapters] = useState<ChapterDoc[] | null>(null);
+  const [chapters, setChapters] = useState<ChapterDoc[] | null | undefined>(null);
   useEffect(() => {
     setChapters(null);
     if (!cloud || !uid() || !bookId) return;
     return onSnapshot(
       query(collection(booksCol(), bookId, 'chapters'), orderBy('no')),
       (s) => setChapters(s.docs.map((d) => ({ ...(d.data() as Omit<ChapterDoc, 'id'>), id: d.id }))),
-      () => setChapters([]),
+      () => setChapters(undefined),
     );
   }, [bookId]);
   return chapters;
@@ -59,23 +63,43 @@ async function shrink(file: File): Promise<Blob> {
   return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('jpeg'))), 'image/jpeg', 0.85));
 }
 
-/** Upload a chapter's pages (photos in order, or PDFs) and save the chapter. Reports progress as (done, total). */
-export async function addChapter(bookId: string, no: number, title: string, files: File[], onProgress: (done: number, total: number) => void) {
-  const chRef = await addDoc(collection(booksCol(), bookId, 'chapters'), { no, title: title.slice(0, 80), files: [], createdAt: serverTimestamp() });
-  const saved: ChapterFile[] = [];
-  onProgress(0, files.length);
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    const isPdf = f.type === 'application/pdf';
-    const body = isPdf ? f : await shrink(f);
-    const path = `families/${uid()}/books/${bookId}/${chRef.id}/${String(i + 1).padStart(2, '0')}-${Date.now()}.${isPdf ? 'pdf' : 'jpg'}`;
-    await uploadBytes(ref(storage(), path), body, { contentType: isPdf ? 'application/pdf' : 'image/jpeg' });
-    saved.push({ path, type: isPdf ? 'pdf' : 'image', name: f.name.slice(0, 80) });
-    await updateDoc(chRef, { files: saved });
-    onProgress(i + 1, files.length);
-  }
+export async function previewLabels(file: File) {
+  const pdf=file.type==='application/pdf';
+  let blob:Blob;
+  let count=1;
+  if(pdf){
+    const {PDFDocument}=await import('pdf-lib');
+    const source=await PDFDocument.load(await file.arrayBuffer());
+    count=source.getPageCount();
+    const sample=await PDFDocument.create();
+    const pages=await sample.copyPages(source,count===1?[0]:[0,count-1]);
+    pages.forEach(p=>sample.addPage(p));
+    blob=new Blob([await sample.save()],{type:'application/pdf'});
+  } else blob=await shrink(file);
+  if(blob.size>6000000) throw Error('Preview too large');
+  const data=await new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  const call=httpsCallable<{data:string;pdf:boolean},{start:number;end:number;chapter:number;title:string;mixed:boolean}>(getFunctions(cloud!.app,'asia-south1'),'readPages');
+  return {...(await call({data,pdf})).data,count};
 }
 
+export async function addChapter(bookId:string, no:number, title:string, files:File[],
+  ranges:PageRange[], onProgress:(done:number,total:number)=>void, controls:(task:import('firebase/storage').UploadTask|null)=>void) {
+  const chapters=collection(booksCol(),bookId,'chapters');
+  const existing=await getDocsFromServer(query(chapters,where('no','==',no)));
+  if(existing.size>1)throw Error('Multiple chapters with this number. Review existing records first.');
+  const chapter=existing.docs[0]?.ref ?? doc(chapters,'chapter-'+no);
+  const uploads=[];
+  for(const [i,f] of files.entries()){
+    const pdf=f.type==='application/pdf';
+    uploads.push({name:f.name,body:pdf?f:await shrink(f),type:pdf?'pdf' as const:'image' as const,range:ranges[i]});
+  }
+  await persistPages(chapter,storage(),no,title,uploads,onProgress,controls);
+}
 export async function deleteChapter(bookId: string, ch: ChapterDoc) {
   await Promise.all(ch.files.map((f) => deleteObject(ref(storage(), f.path)).catch(() => undefined)));
   await deleteDoc(doc(booksCol(), bookId, 'chapters', ch.id));

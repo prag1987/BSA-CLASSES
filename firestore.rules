@@ -39,6 +39,14 @@ service cloud.firestore {
       }
 
       // Written only by the server (teaching engine): class summaries and copy checks.
+      match /progress/{childId} {
+        allow get: if isOwner(familyId);
+        allow list, write: if false;
+      }
+      match /activeClasses/{childId} {
+        allow get: if isOwner(familyId);
+        allow list, write: if false;
+      }
       match /lessons/{lessonId} {
         allow read: if isOwner(familyId);
         allow write: if false;
