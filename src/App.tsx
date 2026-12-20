@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRoute, go } from './router';
 import { useStore } from './store';
-import { PinModal, parentLock } from './components';
+import { PinModal, parentLock, Logo } from './components';
 import { Welcome, Login, ParentSetup, AddChild } from './screens/Onboarding';
 import { Who, StudentHome, Classroom, Books } from './screens/Student';
 import { CopyCheck, WeeklyTests, ExamPrep } from './screens/Practice';
@@ -23,6 +23,21 @@ function OfflineBar() {
   return <div role="status" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, background: '#E5484D', color: '#fff', textAlign: 'center', fontSize: 13, fontWeight: 700, padding: '6px 12px' }}>Internet nahi hai · class, copy check aur upload ke liye internet chahiye</div>;
 }
 
+/** Orange loading screen: same logo animation as the landing page (drop, bounce, wobble, arrow pop), played once; only the dots keep moving while data loads. */
+function LoadingScreen() {
+  return (
+    <div className="screen orange loader-screen" role="status" aria-label="Loading">
+      <div className="loader-stage">
+        <Logo size={140} label="BSA Home Tutor" animated />
+        <div className="loader-shadow" />
+      </div>
+      <span className="loader-text" aria-hidden="true">
+        Loading<span className="loader-dots"><i /><i /><i /></span>
+      </span>
+    </div>
+  );
+}
+
 export default function App() {
   const route = useRoute();
   const { state } = useStore();
@@ -38,13 +53,7 @@ export default function App() {
   useEffect(() => {
     if (needsSetup) go(state.loggedIn ? 'parent-setup' : state.family ? 'login' : 'welcome');
   }, [needsSetup]);
-  if (!state.ready) {
-    return (
-      <div className="screen orange" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <span style={{ fontWeight: 700 }}>Loading…</span>
-      </div>
-    );
-  }
+  if (!state.ready) return <LoadingScreen />;
   if (state.syncError) {
     const rules = state.syncError.includes('permission');
     return (
