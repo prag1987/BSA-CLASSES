@@ -11,6 +11,15 @@ let token = 0; // ignore late replies after stop() or a newer say()
 // Lets the classroom show "बोल रही हैं" only while the teacher is really speaking.
 let speaking = false;
 const listeners = new Set<(on: boolean) => void>();
+const endedListeners = new Set<() => void>();
+export function onVoiceEnded(cb: () => void) {
+  endedListeners.add(cb);
+  return () => { endedListeners.delete(cb); };
+}
+function voiceEnded() {
+  setSpeaking(false);
+  endedListeners.forEach((listener) => listener());
+}
 function setSpeaking(on: boolean) {
   if (speaking === on) return;
   speaking = on;
@@ -29,7 +38,7 @@ export function stopVoice() {
   setSpeaking(false);
 }
 
-function phoneVoice(text: string, lang: string) {
+function phoneVoice(text: string, lang: string, mine: number) {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
@@ -40,7 +49,7 @@ function phoneVoice(text: string, lang: string) {
     const v = synth.getVoices().find((x) => x.lang.toLowerCase().startsWith(lang.slice(0, 2)));
     if (v) u.voice = v;
     u.onstart = () => setSpeaking(true);
-    u.onend = () => setSpeaking(false);
+    u.onend = () => { if (mine === token) voiceEnded(); };
     u.onerror = () => setSpeaking(false);
     synth.speak(u);
   } catch {
@@ -58,7 +67,7 @@ export async function sayText(text: string, lang: 'hi-IN' | 'en-IN'): Promise<'c
       if (mine !== token) return 'cloud';
       const audio = new Audio(`data:audio/mpeg;base64,${data.audio}`);
       current = audio;
-      audio.onended = () => setSpeaking(false);
+      audio.onended = () => { if (mine === token) voiceEnded(); };
       audio.onpause = () => setSpeaking(false);
       setSpeaking(true);
       await audio.play();
@@ -68,6 +77,6 @@ export async function sayText(text: string, lang: 'hi-IN' | 'en-IN'): Promise<'c
       if (mine !== token) return 'phone';
     }
   }
-  phoneVoice(text, lang);
+  phoneVoice(text, lang, mine);
   return 'phone';
 }

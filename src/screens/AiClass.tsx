@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
-import { onSpeaking, sayText, stopVoice } from '../voice';
+import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters } from '../library';
 
@@ -129,6 +129,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   useEffect(() => onSpeaking(setSpeakingState), []);
   const rec = useRef<Rec | null>(null);
   const listenTimer = useRef<number | undefined>(undefined);
+  const autoListenTimer = useRef<number | undefined>(undefined);
   const started = useRef(false);
 
   useEffect(() => {
@@ -141,6 +142,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     return () => {
       active.current = false;
       window.clearTimeout(listenTimer.current);
+      window.clearTimeout(autoListenTimer.current);
       stopVoice();
       rec.current?.abort();
     };
@@ -184,6 +186,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   if (!child) { go('who'); return null; }
 
   const listen = () => {
+    window.clearTimeout(autoListenTimer.current);
     if (!SpeechRec) { setTyping(true); return; }
     if (listening) { rec.current?.stop(); return; }
     stopVoice();
@@ -199,16 +202,28 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     r.onerror = () => { done(); toast.show('आवाज़ सुनाई नहीं दी, फिर से बोलो या type करो'); };
     rec.current = r;
     setListening(true);
-    r.start();
+    try { r.start(); } catch { done(); toast.show('Mic शुरू नहीं हुआ। Mic दबाकर फिर try करो।'); return; }
     // Safety net: some phones never fire "end"; stop listening after 12 seconds.
     window.clearTimeout(listenTimer.current);
     listenTimer.current = window.setTimeout(() => { try { r.stop(); } catch { /* already stopped */ } done(); }, 12000);
   };
 
+  useEffect(() => {
+    const unsubscribe = onVoiceEnded(() => {
+      window.clearTimeout(autoListenTimer.current);
+      if (paused || busy || saving || listening || closing.current) return;
+      autoListenTimer.current = window.setTimeout(() => {
+        if (active.current && !closing.current) listen();
+      }, 2000);
+    });
+    return () => { unsubscribe(); window.clearTimeout(autoListenTimer.current); };
+  }, [paused, busy, saving, listening]);
+
   const end = async () => {
     if (saving || closing.current || busy) return;
     if (!turn) { go('home'); return; }
     closing.current = true;
+    window.clearTimeout(autoListenTimer.current);
     setSaving(true);
     stopVoice();
     rec.current?.abort();
@@ -246,7 +261,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <span className="display" style={{ fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, background: '#24533F' }}>
           {String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}
         </span>
-        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { setPaused(!paused); stopVoice(); }}>
+        <button className="icon-btn" style={{ background: '#24533F', color: 'var(--chalk)' }} aria-label={paused ? 'Resume class' : 'Pause class'} onClick={() => { window.clearTimeout(autoListenTimer.current); setPaused(!paused); stopVoice(); }}>
           <Icon name={paused ? 'play' : 'pause'} size={20} color="var(--chalk)" />
         </button>
       </div>
