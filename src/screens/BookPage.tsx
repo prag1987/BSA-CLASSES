@@ -48,7 +48,7 @@ export function BookPage({ bookId, chapterId, page }: { bookId: string; chapterI
       <button onClick={() => src && setBig(true)} aria-label={`Book page ${page}, bada karke dekho`}
         style={{ border: 0, padding: 8, borderRadius: 16, background: 'var(--chalk)', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'stretch', cursor: 'zoom-in' }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--green)', textAlign: 'left' }}>📖 Book · page {page} <span style={{ fontWeight: 600, opacity: 0.7 }}>(tap karke bada karo)</span></span>
-        {src ? <img src={src} alt={`Book page ${page}`} style={{ width: '100%', maxHeight: 360, objectFit: 'contain', borderRadius: 10, background: '#fff' }} />
+        {src ? <img src={src} alt={`Book page ${page}`} style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 10, background: '#fff' }} />
           : <span style={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--green)', fontSize: 13 }}>Page khul raha hai…</span>}
       </button>
       {big && src && (

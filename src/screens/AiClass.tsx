@@ -154,6 +154,9 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [confirmCopy, setConfirmCopy] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [more, setMore] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const cameraInput = useRef<HTMLInputElement | null>(null);
   const [label, setLabel] = useState(plan.label);
   const [cur, setCur] = useState({ bookId: plan.bookId ?? '', chapterId: plan.chapterId ?? '' });
   useEffect(() => onSpeaking(setSpeakingState), []);
@@ -302,7 +305,6 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     </div>
   );
 
-  const chip = { height: 44, padding: '0 16px', borderRadius: 999, border: 0, background: 'transparent', color: 'var(--chalk)', boxShadow: 'inset 0 0 0 2px rgba(243,241,231,0.35)', fontSize: 13, fontWeight: 600 } as const;
   const barBtn = { width: 56, border: 0, background: 'transparent', color: 'var(--chalk)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600 } as const;
   const barIcon = { width: 44, height: 44, borderRadius: 14, background: '#24533F', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
   const status = paused ? 'Class paused' : busy ? (!turn && plan.chapterId ? "Priya Ma'am · book check kar rahi hain…" : "Priya Ma'am · soch rahi hain…") : listening ? '🎙 Ab bolo · Mic sun raha hai' : speaking ? "Priya Ma'am · bol rahi hain" : autoPending ? 'Mic 2 second mein khulega…' : 'Aapki baari · Mic dabakar bolo';
@@ -363,7 +365,10 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
       {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}><span className="small muted">Tumne kaha: </span>{heard}</div>}
       {(turn?.text || turn?.say) && (
-        <div style={{ background: '#24533F', borderRadius: 18, padding: '12px 14px', fontSize: 15, lineHeight: 1.5 }}>{turn.text || turn.say}</div>
+        <div className="row" style={{ background: '#24533F', borderRadius: 18, padding: '12px 10px 12px 14px', fontSize: 15, lineHeight: 1.5, gap: 8, alignItems: 'flex-start' }}>
+          <span className="grow">{turn.text || turn.say}</span>
+          <button aria-label="Phir se suno" onClick={() => sayText(turn.say, voiceLang)} style={{ flex: 'none', width: 40, height: 40, borderRadius: 12, border: 0, background: '#2F6B52', color: 'var(--chalk)', fontSize: 18 }}>🔊</button>
+        </div>
       )}
 
       {turn && turn.options.length > 0 && (
@@ -383,39 +388,56 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </form>
       )}
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
-        <Icon name="camera" size={24} color="var(--orange-deep)" />
-        <span className="col grow" style={{ gap: 2 }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>{hindi ? 'Apni book kholo, page mujhe dikhao' : 'Open your book and show me the page'}</span>
-          <span style={{ fontSize: 12, color: '#3D5C4F' }}>Camera khulega · sirf book dikhana</span>
-        </span>
-        <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo nahi khul payi, phir se lo'); }
-          }} />
-      </label>
-
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button style={chip} disabled={!turn} onClick={() => turn && sayText(turn.say, voiceLang)}>▶ Phir se suno</button>
-        <button style={chip} disabled={busy} onClick={() => step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye',undefined,true)}>Hindi mein samjhao</button>
-        <button style={chip} onClick={() => setTyping(!typing)}>⌨ Type</button>
-        {!turn?.orientation && plan.mode !== 'test' && <button style={chip} disabled={busy || !turn} onClick={() => { stopVoice(); setSwitching(true); }}>📚 Book badlo</button>}
-      </div>
-
       </div></div>
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-        <button onClick={() => (turn ? setConfirmCopy(true) : go('copy'))} style={barBtn}><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Copy</button>
         <button onClick={() => step('reply', 'Main atak gaya hoon, ek hint dijiye',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
+        <span style={{ width: 56 }} />
         <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy}
           style={{ width: 72, height: 72, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -26 }}>
           <Icon name="mic" size={30} color="var(--ink)" stroke={2.4} />
         </button>
-        <span style={{ width: 56 }} />
+        <button onClick={() => { stopVoice(); setMore(true); }} style={barBtn} aria-haspopup="dialog"><span style={{ ...barIcon, fontSize: 22, color: 'var(--chalk)', fontWeight: 900 }}>⋯</span>More</button>
         <button disabled={busy || saving} onClick={() => (turn ? setConfirmEnd(true) : go('home'))} style={barBtn}><span style={{ ...barIcon, background: '#C9302C' }}><Icon name="stop" size={20} color="#fff" /></span>{saving ? 'Saving…' : 'End'}</button>
       </div>
+      <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-hidden="true" tabIndex={-1}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo nahi khul payi, phir se lo'); }
+        }} />
+      {more && (() => {
+        const item = (icon: string, text: string, onClick: () => void, disabled = false) => (
+          <button key={text} disabled={disabled} onClick={() => { setMore(false); onClick(); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 56, padding: '0 16px', borderRadius: 16, border: 0, background: '#E7EADF', color: 'var(--green)', fontSize: 16, fontWeight: 700, textAlign: 'left', opacity: disabled ? 0.5 : 1 }}>
+            <span aria-hidden="true" style={{ fontSize: 22, width: 28, textAlign: 'center' }}>{icon}</span>{text}
+          </button>
+        );
+        const canSwitch = !turn?.orientation && plan.mode !== 'test';
+        return (
+          <div role="dialog" aria-modal="true" aria-label="More" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setMore(false)}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', borderRadius: '24px 24px 0 0', padding: '18px 16px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {item('📷', 'Book ka page dikhao', () => cameraInput.current?.click(), busy)}
+              {item('⌨️', typing ? 'Type band karo' : 'Type karke jawab do', () => setTyping(!typing))}
+              {item('🗣️', 'Hindi mein samjhao', () => void step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye', undefined, true), busy || !turn)}
+              {canSwitch && item('📚', 'Book ya chapter badlo', () => setSwitching(true), busy || !turn)}
+              {canSwitch && !!cur.bookId && item('↺', 'Chapter shuru se padho', () => setConfirmRestart(true), busy || !turn)}
+              {item('📒', 'Copy check karo', () => (turn ? setConfirmCopy(true) : go('copy')))}
+              <button className="btn chalk" style={{ height: 48, marginTop: 4 }} onClick={() => setMore(false)}>Band karo</button>
+            </div>
+          </div>
+        );
+      })()}
+      {confirmRestart && (
+        <div role="dialog" aria-modal="true" aria-labelledby="restart-title" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setConfirmRestart(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', color: 'var(--green)', borderRadius: '24px 24px 0 0', padding: '20px 18px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span id="restart-title" className="display" style={{ fontSize: 19, fontWeight: 900 }}>Chapter shuru se?</span>
+            <span style={{ fontSize: 14, lineHeight: 1.5 }}>Priya Ma'am {label} pehle idea se dobara padhayengi. Class ka time chalta rahega.</span>
+            <button className="btn primary" autoFocus onClick={() => { setConfirmRestart(false); void step('reply', "Ma'am, ye chapter shuru se padhaiye", undefined, false, { bookId: cur.bookId, chapterId: cur.chapterId || undefined, contentsNo: plan.contentsNo, label }); }}>Haan, shuru se</button>
+            <button className="btn chalk" onClick={() => setConfirmRestart(false)}>Nahi, aage chalo</button>
+          </div>
+        </div>
+      )}
       {switching && (
         <LessonPicker childId={child.id} cls={child.cls} name={child.name} onClose={() => setSwitching(false)}
           onPick={(p) => { setSwitching(false); if (p.bookId) void step('reply', `Ma'am, ab ${p.label} padhna hai`, undefined, false, { bookId: p.bookId, chapterId: p.chapterId, contentsNo: p.contentsNo, label: p.label }); }} />
