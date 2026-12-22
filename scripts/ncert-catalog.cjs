@@ -5,7 +5,7 @@
 // Cloud Shell:
 //   cd ~/ncert && curl -sk -A Mozilla/5.0 -o tb.html https://ncert.nic.in/textbook.php
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs list            -> ~/ncert/catalog.json
-//   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs download        -> ~/ncert/class-N/<subject>/<code>/*.pdf
+//   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs download [k n]  -> ~/ncert/class-N/<subject>/<code>/*.pdf
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs index           -> ~/ncert/ncert_chapters.json
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs load bsa-career -> Firestore collection ncert_chapters
 // (ncert.nic.in serves an incomplete certificate chain, so curl -k is used for these public PDFs only.)
@@ -44,11 +44,11 @@ const dirOf = (b) => path.join(ROOT, `class-${b.cls}`, safe(b.subject), b.code);
 function fetchPdf(url, file) {
   for (let i = 1; i <= 3; i++) {
     try {
-      execFileSync('curl', ['-sk', '-m', '90', '-A', 'Mozilla/5.0', '-e', 'https://ncert.nic.in/textbook.php', '-o', file, url]);
-      const head = fs.readFileSync(file).subarray(0, 4).toString();
-      if (head === '%PDF') return true;
+      execFileSync('curl', ['-sk', '-m', '120', '-A', 'Mozilla/5.0', '-e', 'https://ncert.nic.in/textbook.php', '-o', file + '.part', url]);
+      const head = fs.readFileSync(file + '.part').subarray(0, 4).toString();
+      if (head === '%PDF') { fs.renameSync(file + '.part', file); return true; }
     } catch { /* retry */ }
-    fs.rmSync(file, { force: true });
+    fs.rmSync(file + '.part', { force: true });
     execFileSync('sleep', [String(3 * i)]);
   }
   return false;
@@ -77,7 +77,8 @@ function chapterTitle(lines, no) {
     const per = {}; for (const b of books) per[b.cls] = (per[b.cls] || 0) + 1;
     console.log('books', books.length, JSON.stringify(per));
   } else if (cmd === 'download') {
-    const books = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8'));
+    const k = Number(process.argv[3] || 0), n = Number(process.argv[4] || 1); // worker k of n
+    const books = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8')).filter((_, i) => i % n === k);
     let ok = 0, bad = 0;
     for (const b of books) {
       fs.mkdirSync(dirOf(b), { recursive: true });
