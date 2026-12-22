@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 import { Icon, LoadError, LogoLoader, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
+import { PhoneSnapSheet, isDesktop, type SnapPurpose } from './PhoneSnap';
 import { noVoice, onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { checkCopy, classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady, type ChapterDoc } from '../library';
@@ -201,6 +202,16 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [work, setWork] = useState<{ questions: string[]; left: number; extra: number; checking: boolean; dictation?: boolean } | null>(null);
   const copyInput = useRef<HTMLInputElement | null>(null);
   const workRef = useRef(false);
+  const [snap, setSnap] = useState<SnapPurpose | null>(null);
+  // Photo: on a phone/tablet open the camera; on a laptop show the QR so a phone takes the photo.
+  const askPhoto = (purpose: SnapPurpose) => {
+    stopVoice(); window.clearTimeout(autoListenTimer.current); setAutoPending(false);
+    if (isDesktop()) setSnap(purpose);
+    else (purpose === 'copy' ? copyInput : cameraInput).current?.click();
+  };
+  const sendTeacherPhoto = async (f: File) => {
+    try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo nahi khul payi, phir se lo'); }
+  };
   const turnRef = useRef<TeacherTurn | null>(null);
   turnRef.current = turn;
   // Read aloud: the child reads the lines; what the mic hears goes back to Ma'am to correct.
@@ -411,13 +422,14 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused, busy, saving, listening, typing]);
 
-  const submitCopy = async (file: File) => {
-    if (!work || !child) return;
+  const submitCopy = async (file: File | File[]) => {
+    const files = Array.isArray(file) ? file : [file];
+    if (!work || !child || !files.length) return;
     const qs = work.questions;
     setWork({ ...work, checking: true });
     try {
-      const img = await photoToBase64(file, 1600);
-      const r = await checkCopy({ childId: child.id, images: [img], questions: work.dictation ? qs.map((w) => `Dictation: write "${w}" (check the spelling)`) : qs });
+      const imgs = await Promise.all(files.slice(0, 4).map((f) => photoToBase64(f, 1600)));
+      const r = await checkCopy({ childId: child.id, images: imgs, questions: work.dictation ? qs.map((w) => `Dictation: write "${w}" (check the spelling)`) : qs });
       const wrong = r.items.filter((i) => !i.correct && !i.uncertain);
       const unsure = r.items.filter((i) => i.uncertain).length;
       const msg = !r.readable
@@ -542,7 +554,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: '#FFF4D6', color: '#3A2A08' }}>
           <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📔 School diary dikhao</span>
           <span style={{ fontSize: 14 }}>Aaj school se homework mila? Diary ya copy ki photo bhejo.</span>
-          <button className="btn primary" style={{ height: 52, fontSize: 16 }} onClick={() => cameraInput.current?.click()}>📷 Diary ki photo bhejo</button>
+          <button className="btn primary" style={{ height: 52, fontSize: 16 }} onClick={() => askPhoto('teacher')}>📷 Diary ki photo bhejo</button>
           <button className="btn chalk" style={{ height: 46, fontSize: 15, boxShadow: 'inset 0 0 0 2px #d8c48a' }} onClick={() => void step('reply', "Ma'am, aaj school se koi homework nahi mila")}>Aaj koi homework nahi</button>
         </div>
       )}
@@ -561,7 +573,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
                 : <li key={i} style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{q}</li>)}
             </ol>
             <span style={{ fontSize: 13, color: '#3D5C4F' }}>{over ? 'Time khatam! Jitna hua utna photo bhejo.' : work.dictation ? 'Har word suno aur copy mein likho. Phir photo bhejo.' : 'Copy mein likho. Ho jaaye to photo bhejo.'}</span>
-            <button className="btn primary" style={{ height: 56, fontSize: 17 }} disabled={work.checking || busy} onClick={() => copyInput.current?.click()}>
+            <button className="btn primary" style={{ height: 56, fontSize: 17 }} disabled={work.checking || busy} onClick={() => askPhoto('copy')}>
               {work.checking ? "Ma'am copy check kar rahi hain…" : '📷 Copy ki photo bhejo'}
             </button>
             {work.extra < 2 && !work.checking && (
@@ -609,7 +621,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
       </div></div>
       <div className="spacer class-bar" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-        <button onClick={() => (work ? copyInput.current?.click() : cameraInput.current?.click())} disabled={busy || !!work?.checking} style={barBtn} aria-label="Copy ya book ki photo Ma'am ko bhejo"><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Photo</button>
+        <button onClick={() => askPhoto(work ? 'copy' : 'teacher')} disabled={busy || !!work?.checking} style={barBtn} aria-label="Copy ya book ki photo Ma'am ko bhejo"><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Photo</button>
         <span className="col" style={{ alignItems: 'center', gap: 6 }}>
           <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy || paused}
             style={{ width: 80, height: 80, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: listening ? '0 0 0 8px rgba(255,180,138,0.35), 0 5px 0 var(--orange-deep)' : '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -30, animation: listening ? 'pulse 1.2s ease-out infinite' : undefined }}>
@@ -635,8 +647,14 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           const f = e.target.files?.[0];
           e.target.value = '';
           if (!f) return;
-          try { await step('reply', undefined, await photoToBase64(f)); } catch { toast.show('Photo nahi khul payi, phir se lo'); }
+          await sendTeacherPhoto(f);
         }} />
+      {snap && (
+        <PhoneSnapSheet purpose={snap}
+          onClose={() => setSnap(null)}
+          onFile={() => { const p = snap; setSnap(null); (p === 'copy' ? copyInput : cameraInput).current?.click(); }}
+          onPhotos={(files) => { const p = snap; setSnap(null); if (p === 'copy') void submitCopy(files); else if (files[0]) void sendTeacherPhoto(files[0]); }} />
+      )}
       {more && (() => {
         const item = (icon: string, text: string, onClick: () => void, disabled = false) => (
           <button key={text} disabled={disabled} onClick={() => { setMore(false); onClick(); }}

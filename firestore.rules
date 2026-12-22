@@ -56,6 +56,17 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // "Phone se photo bhejo": the laptop makes a one-time QR token; only the server marks it sent.
+      match /snaps/{token} {
+        allow read, delete: if isOwner(familyId);
+        allow create: if isOwner(familyId)
+          && request.resource.data.keys().hasOnly(['purpose', 'status', 'createdAt'])
+          && request.resource.data.status == 'waiting'
+          && request.resource.data.purpose in ['copy', 'teacher']
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+      }
+
       // Book library: books per class, chapters with page files in Storage.
       match /books/{bookId} {
         allow read, delete: if isOwner(familyId);
