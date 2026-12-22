@@ -1,0 +1,2104 @@
+{
+ "source": "UPESSC UPTET 2026 syllabus (official PDFs)",
+ "structure": {
+  "P1": {
+   "questions": 150,
+   "marks": 150,
+   "minutes": 150,
+   "negative": false,
+   "sections": [
+    [
+     "बाल विकास एवं शिक्षण विधियाँ",
+     30
+    ],
+    [
+     "भाषा-I हिन्दी",
+     30
+    ],
+    [
+     "भाषा-II (English/उर्दू/संस्कृत)",
+     30
+    ],
+    [
+     "गणित (Paper 1)",
+     30
+    ],
+    [
+     "पर्यावरणीय अध्ययन (Paper 1)",
+     30
+    ]
+   ]
+  },
+  "P2": {
+   "questions": 150,
+   "marks": 150,
+   "minutes": 150,
+   "negative": false,
+   "sections": [
+    [
+     "बाल विकास एवं शिक्षण विधियाँ",
+     30
+    ],
+    [
+     "भाषा-I हिन्दी",
+     30
+    ],
+    [
+     "भाषा-II (English/उर्दू/संस्कृत)",
+     30
+    ],
+    [
+     "गणित-विज्ञान या सामाजिक अध्ययन",
+     60
+    ]
+   ]
+  }
+ },
+ "topics": [
+  {
+   "id": "UPTET.CDP.C01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "बाल विकास: अर्थ, आवश्यकता, क्षेत्र, अवस्थाएँ",
+   "subtopics": [
+    "शारीरिक विकास",
+    "मानसिक विकास",
+    "संवेगात्मक विकास",
+    "भाषा विकास, अभिव्यक्ति क्षमता",
+    "सृजनात्मकता"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "बाल विकास के आधार और प्रभावित करने वाले कारक",
+   "subtopics": [
+    "वंशानुक्रम",
+    "वातावरण: पारिवारिक, सामाजिक, विद्यालयीय, संचार माध्यम"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "अधिगम (सीखना): अर्थ, कारक, प्रभावशाली विधियाँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.CDP.C04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "थार्नडाइक के अधिगम के नियम",
+   "subtopics": [
+    "तत्परता, अभ्यास, प्रभाव का नियम",
+    "कक्षा में महत्व"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "अधिगम के सिद्धान्त और कक्षा में उपयोग",
+   "subtopics": [
+    "थार्नडाइक: प्रयास एवं त्रुटि",
+    "पैवलव: सम्बद्ध प्रतिक्रिया",
+    "स्किनर: क्रिया-प्रसूत",
+    "कोहलर: सूझ/अन्तर्दृष्टि",
+    "प्याजे",
+    "वाइगोत्स्की"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "सीखने का वक्र और पठार",
+   "subtopics": [
+    "अर्थ एवं प्रकार",
+    "पठार: कारण एवं निराकरण"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "शिक्षण: अर्थ, उद्देश्य, सिद्धान्त, सूत्र",
+   "subtopics": [
+    "सम्प्रेषण",
+    "शिक्षण के सूत्र",
+    "नवीन विधाएँ/उपागम",
+    "सूक्ष्म शिक्षण, आधारभूत कौशल"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "समावेशी शिक्षा",
+   "subtopics": [
+    "अपवंचित वर्ग, भाषा, धर्म, जाति, वर्ण, लिंग",
+    "दृष्टिबाधित, श्रवणबाधित, वाक/अस्थिबाधित, मानसिक दक्षता",
+    "उपकरण, सामग्री, TLM, अभिवृत्तियाँ",
+    "अधिगम जाँचने के tools",
+    "विशेष शिक्षण विधियाँ, ब्रेल लिपि"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "निर्देशन एवं परामर्श",
+   "subtopics": [
+    "अर्थ, उद्देश्य, प्रकार, विधियाँ",
+    "सहयोगी संस्थाएँ: मनोविज्ञानशाला प्रयागराज, मण्डलीय मनोविज्ञान केन्द्र, जिला चिकित्सालय, DIET, समुदाय/विद्यालय समितियाँ, NGO"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C10",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "बालक कैसे सोचते और सीखते हैं",
+   "subtopics": [
+    "सफलता और असफलता के कारण",
+    "समस्या समाधानकर्ता और वैज्ञानिक अन्वेषक के रूप में बालक"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C11",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "अधिगम और अध्यापन की बुनियादी प्रक्रियाएँ",
+   "subtopics": [
+    "अधिगम कार्यनीतियाँ",
+    "सामाजिक क्रिया के रूप में अधिगम, सामाजिक सन्दर्भ",
+    "वैकल्पिक संकल्पना, त्रुटियों को समझना"
+   ]
+  },
+  {
+   "id": "UPTET.CDP.C12",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "बाल विकास एवं शिक्षण विधियाँ",
+   "kind": "content",
+   "topic": "बोध, संवेदना, प्रेरणा और अधिगम",
+   "subtopics": [
+    "बोध और संवेदनाएँ",
+    "प्रेरणा और अधिगम",
+    "अधिगम के निजी एवं पर्यावरणीय कारक"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "अपठित अनुच्छेद (गद्यांश/पद्यांश)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.C02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "वर्णमाला और ध्वनियाँ",
+   "subtopics": [
+    "स्वर, व्यंजन, वर्णक्रम",
+    "ष-स-श, ब-व, ढ-ड़, क्ष-छ, ण-न का अंतर",
+    "अनुस्वार, अनुनासिक, चन्द्रबिन्दु",
+    "संयुक्ताक्षर, संयुक्त व्यंजन",
+    "मात्राएँ"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "शब्द भंडार",
+   "subtopics": [
+    "पर्यायवाची/समानार्थी",
+    "विलोम/विपरीतार्थक",
+    "अनेकार्थक",
+    "तुकान्त-अतुकान्त, समान ध्वनि वाले शब्द",
+    "शब्द युग्म"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "शब्द के स्रोत",
+   "subtopics": [
+    "तत्सम, तद्भव, देशज, विदेशी"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "उपसर्ग और प्रत्यय",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.C06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "संज्ञा, सर्वनाम, विशेषण, क्रिया और भेद",
+   "subtopics": [
+    "सकर्मक-अकर्मक क्रिया",
+    "अव्यय के भेद"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "वचन, लिंग, काल, कारक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.C08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "सन्धि",
+   "subtopics": [
+    "स्वर सन्धि: दीर्घ, गुण, वृद्धि, यण, अयादि",
+    "व्यंजन सन्धि",
+    "विसर्ग सन्धि"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "समास",
+   "subtopics": [
+    "समास विग्रह",
+    "भेद"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C10",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "वाच्य",
+   "subtopics": [
+    "कर्तृवाच्य, कर्मवाच्य, भाववाच्य"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C11",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "अलंकार",
+   "subtopics": [
+    "अनुप्रास, यमक, श्लेष, उपमा, रूपक, उत्प्रेक्षा, अतिशयोक्ति"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C12",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "वाक्य रचना और विराम चिह्न",
+   "subtopics": [
+    "सरल, संयुक्त, मिश्र वाक्य",
+    "विराम चिह्न"
+   ]
+  },
+  {
+   "id": "UPTET.HIN.C13",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "मुहावरे और लोकोक्तियाँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.C14",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "content",
+   "topic": "कवि, लेखक और रचनाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "अधिगम और अर्जन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "भाषा अध्यापन के सिद्धान्त",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "सुनने और बोलने की भूमिका, भाषा का कार्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "भाषा अधिगम में व्याकरण की भूमिका",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "विविध कक्षा में भाषा पढ़ाने की चुनौतियाँ, त्रुटियाँ, विकार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "भाषा कौशल (LSRW)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "बोधगम्यता और प्रवीणता का मूल्यांकन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "अध्यापन-अधिगम सामग्री: पाठ्यपुस्तक, multimedia, बहुभाषी संसाधन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.HIN.T09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-I हिन्दी",
+   "kind": "pedagogy",
+   "topic": "उपचारात्मक अध्यापन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Unseen passage",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Sentence: subject and predicate, kinds",
+   "subtopics": [
+    "Negative and interrogative sentences",
+    "Use of request in sentences"
+   ]
+  },
+  {
+   "id": "UPTET.ENG.C03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Parts of speech",
+   "subtopics": [
+    "Noun and kinds",
+    "Pronoun and kinds",
+    "Verb and kinds",
+    "Adjective, kinds and degrees",
+    "Adverb",
+    "Preposition",
+    "Conjunction",
+    "Interjection"
+   ]
+  },
+  {
+   "id": "UPTET.ENG.C04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Tenses",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Articles",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Punctuation",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Word formation: suffix with root words",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Active and passive voice",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Narration (direct-indirect)",
+   "subtopics": [
+    "P2"
+   ]
+  },
+  {
+   "id": "UPTET.ENG.C10",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Singular-plural, gender",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.C11",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Vocabulary: antonyms, synonyms, homophones, silent letters",
+   "subtopics": [
+    "P2 में ज़्यादा"
+   ]
+  },
+  {
+   "id": "UPTET.ENG.C12",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "content",
+   "topic": "Phrasal verbs; somebody/nobody/anybody",
+   "subtopics": [
+    "P2"
+   ]
+  },
+  {
+   "id": "UPTET.ENG.T01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "अधिगम और अर्जन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "भाषा अध्यापन के सिद्धान्त",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "सुनने और बोलने की भूमिका, भाषा का कार्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "भाषा अधिगम में व्याकरण की भूमिका",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "विविध कक्षा में भाषा पढ़ाने की चुनौतियाँ, त्रुटियाँ, विकार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "भाषा कौशल (LSRW)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "बोधगम्यता और प्रवीणता का मूल्यांकन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "अध्यापन-अधिगम सामग्री: पाठ्यपुस्तक, multimedia, बहुभाषी संसाधन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.ENG.T09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "Language-II English",
+   "kind": "pedagogy",
+   "topic": "उपचारात्मक अध्यापन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "अपठित अनुच्छेद",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "शब्द रूप (संज्ञाएँ)",
+   "subtopics": [
+    "अकारान्त, आकारान्त, इकारान्त, ईकारान्त, उकारान्त, ऋकारान्त — पुल्लिंग/स्त्रीलिंग/नपुंसकलिंग"
+   ]
+  },
+  {
+   "id": "UPTET.SKT.C03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "सर्वनाम, विशेषण, अव्यय",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "धातु रूप",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "सन्धि",
+   "subtopics": [
+    "दीर्घ सन्धि (P1)",
+    "स्वर, व्यंजन, विसर्ग"
+   ]
+  },
+  {
+   "id": "UPTET.SKT.C06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "समास, उपसर्ग, प्रत्यय",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "कारक, लिंग, वचन, काल, वाच्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "प्रत्याहार, स्वर-व्यंजन के प्रकार, अनुस्वार-अनुनासिक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "पर्यायवाची, विलोम, अलंकार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C10",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "संख्याएँ; घर-परिवार, पशु-पक्षी, शरीर के अंगों के संस्कृत नाम",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.C11",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "content",
+   "topic": "कवि, लेखक और रचनाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "अधिगम और अर्जन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "भाषा अध्यापन के सिद्धान्त",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "सुनने और बोलने की भूमिका, भाषा का कार्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "भाषा अधिगम में व्याकरण की भूमिका",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "विविध कक्षा में भाषा पढ़ाने की चुनौतियाँ, त्रुटियाँ, विकार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "भाषा कौशल (LSRW)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "बोधगम्यता और प्रवीणता का मूल्यांकन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "अध्यापन-अधिगम सामग्री: पाठ्यपुस्तक, multimedia, बहुभाषी संसाधन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SKT.T09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II संस्कृत",
+   "kind": "pedagogy",
+   "topic": "उपचारात्मक अध्यापन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C01",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "अपठित अनुच्छेद",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C02",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "ज़बान की महारतें",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C03",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "असनाफ़े अदब: मज़मून, अफ़साना, ग़ज़ल, मर्सिया, मसनवी, दास्तान",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C04",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "शायर/अदीब और उनकी रचनाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C05",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "इमला, तलफ़्फ़ुज़, एराब",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C06",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "इस्म, ज़मीर, सिफ़त, वाहिद-जमा, मुज़क्कर-मुअन्नस",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C07",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "सनअतें: तशबीह, इस्तआरा, तलमीह",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C08",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "मुहावरे, ज़र्बुल अमसाल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.URD.C09",
+   "exam": "UPTET",
+   "paper": "P1,P2",
+   "subject": "भाषा-II उर्दू",
+   "kind": "content",
+   "topic": "समाजी और अख़्लाक़ी मसाइल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C01",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "संख्याएँ और चार संक्रियाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C02",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "LCM और HCF",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C03",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "भिन्न",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C04",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "दशमलव",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C05",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "ऐकिक नियम",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C06",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "प्रतिशत",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C07",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "लाभ-हानि",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C08",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "साधारण ब्याज",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C09",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "ज्यामिति: आकृतियाँ, पृष्ठ, कोण, त्रिभुज, वृत्त",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C10",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "धन (रुपया-पैसा)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C11",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "मापन: समय, भार, धारिता, लम्बाई, ताप",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C12",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "परिमाप: त्रिभुज, आयत, वर्ग, चतुर्भुज",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C13",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "क्षेत्रफल: आयत, वर्ग",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C14",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "आयतन, धारिता: घन, घनाभ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C15",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "कैलेण्डर",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C16",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "रेलवे/बस समय-सारिणी",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.C17",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "content",
+   "topic": "आँकड़े: प्रस्तुतीकरण एवं निरूपण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T01",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "गणितीय/तार्किक चिंतन की प्रकृति, बालक की तर्कशक्ति",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T02",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "पाठ्यचर्या में गणित का स्थान",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T03",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "गणित की भाषा",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T04",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "सामुदायिक गणित",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T05",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "मूल्यांकन: औपचारिक-अनौपचारिक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T06",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "शिक्षण की समस्याएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T07",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "त्रुटि विश्लेषण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT.T08",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "गणित (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "नैदानिक एवं उपचारात्मक शिक्षण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C01",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "परिवार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C02",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "भोजन, स्वास्थ्य एवं स्वच्छता",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C03",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "आवास",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C04",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "पेड़-पौधे एवं जीव-जन्तु",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C05",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "हमारा परिवेश; मेला; स्थानीय पेशे",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C06",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "जल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C07",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "यातायात एवं संचार",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C08",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "खेल एवं खेल भावना",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C09",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "भारत: नदियाँ, पर्वत, पठार, वन, महाद्वीप, महासागर",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C10",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "उत्तर प्रदेश: नदियाँ, पर्वत, पठार, वन, यातायात",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C11",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "संविधान",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C12",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "शासन व्यवस्था: पंचायत से राज्य तक; व्यवस्थापिका, न्यायपालिका, कार्यपालिका",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C13",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "राष्ट्रीय पर्व, प्रतीक, मतदान, राष्ट्रीय एकता",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.C14",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "content",
+   "topic": "पर्यावरण संरक्षण और योजनाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T01",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "EVS की अवधारणा, क्षेत्र, महत्व; एकीकृत EVS",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T02",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "पर्यावरणीय अध्ययन बनाम पर्यावरण शिक्षा",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T03",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "अधिगम सिद्धान्त",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T04",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "विज्ञान और सामाजिक विज्ञान का सम्बन्ध",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T05",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "अवधारणा प्रस्तुत करने के दृष्टिकोण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T06",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "क्रियाकलाप, प्रयोग, चर्चा",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T07",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "सतत एवं व्यापक मूल्यांकन (CCE)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.EVS.T08",
+   "exam": "UPTET",
+   "paper": "P1",
+   "subject": "पर्यावरणीय अध्ययन (Paper 1)",
+   "kind": "pedagogy",
+   "topic": "शिक्षण सामग्री/उपकरण; समस्याएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "संख्या पद्धति: प्राकृतिक, पूर्ण, पूर्णांक, परिमेय",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "कोष्ठक, LCM, HCF",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "वर्गमूल, घनमूल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "घातांक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "बीजगणित: चर-अचर, बीजीय व्यंजक और संक्रियाएँ, पद",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "सर्वसमिकाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "समीकरण: रेखीय, युगपत, वर्ग",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C08",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "ज्यामिति: समान्तर रेखाएँ, त्रिभुज, चतुर्भुज की रचना",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C09",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "वृत्त, चक्रीय चतुर्भुज, स्पर्श रेखाएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C10",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "कार्तीय तल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C11",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "क्षेत्रमिति (mensuration)",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C12",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "वाणिज्य गणित: अनुपात-समानुपात, प्रतिशत, लाभ-हानि, साधारण/चक्रवृद्धि ब्याज, कर",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C13",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "बैंकिंग: मुद्रा, बिल, कैशमेमो",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C14",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "सांख्यिकी: वर्गीकरण, माध्य-माध्यिका-बहुलक, चित्र, दण्ड, पाई चार्ट",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.C15",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "प्रायिकता, ग्राफ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "गणितीय/तार्किक चिंतन की प्रकृति, बालक की तर्कशक्ति",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "पाठ्यचर्या में गणित का स्थान",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "गणित की भाषा",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "सामुदायिक गणित",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "मूल्यांकन: औपचारिक-अनौपचारिक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "उपचारात्मक शिक्षण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.MAT2.T07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "गणित (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "शिक्षण की समस्याएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "दैनिक जीवन में विज्ञान, खोजें, प्रौद्योगिकी",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "रेशे एवं वस्त्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "सजीव जगत: वर्गीकरण, अनुकूलन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "पौधों की संरचना एवं कार्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "सूक्ष्म जीव",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "कोशिका से अंगतंत्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "किशोरावस्था, विकलांगता",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C08",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "भोजन, स्वास्थ्य, रोग; फसल उत्पादन, नाइट्रोजन चक्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C09",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "पोषण: जन्तु और पौधे; जनन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C10",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "श्वसन, उत्सर्जन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C11",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "मापन; गति, बल एवं यंत्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C12",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "विद्युत धारा, स्थिर विद्युत, चुम्बकत्व",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C13",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "ध्वनि",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C14",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "प्रकाश एवं प्रकाश यंत्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C15",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "ऊष्मा एवं ताप",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C16",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "कम्प्यूटर",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C17",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "वायु: गुण, ओजोन, हरित गृह प्रभाव",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C18",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "जल: स्रोत, प्रदूषण, संरक्षण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C19",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "पदार्थ: समूह, पृथक्करण, संरचना",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C20",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "भौतिक एवं रासायनिक परिवर्तन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C21",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "अम्ल, क्षार, लवण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C22",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "मानव निर्मित वस्तुएँ: प्लास्टिक, काँच, साबुन, मृत्तिका",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C23",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "खनिज एवं धातु",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C24",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "कार्बन एवं यौगिक",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.C25",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "content",
+   "topic": "ऊर्जा के वैकल्पिक स्रोत",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "विज्ञान की प्रकृति और संरचना",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "लक्ष्य और उद्देश्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "विज्ञान को समझना, सराहना",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "एकीकृत दृष्टिकोण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "प्रेक्षण, प्रयोग, अन्वेषण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "अभिनवता",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "पाठ्यचर्या/सहायक सामग्री",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T08",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "मूल्यांकन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SCI.T09",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "विज्ञान (Paper 2, गणित-विज्ञान)",
+   "kind": "pedagogy",
+   "topic": "समस्याएँ, उपचारात्मक शिक्षण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "इतिहास: स्रोत, पाषाण/ताम्र-पाषाण/वैदिक संस्कृति",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "छठी शताब्दी ई.पू., प्रारम्भिक राज्य, मौर्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "मौर्योत्तर, गुप्त, पुष्यभूति, राजपूत, दक्षिण भारत",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "इस्लाम का आगमन, दिल्ली सल्तनत",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "मुगल साम्राज्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "यूरोपीय शक्तियाँ, कम्पनी राज्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "नवजागरण, राष्ट्रवाद, स्वाधीनता आन्दोलन, विभाजन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C08",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "स्वतंत्र भारत की चुनौतियाँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C09",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "नागरिक शास्त्र: समाज, ग्रामीण-नगरीय स्वशासन, जिला प्रशासन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C10",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "संविधान, लोकतंत्र, केन्द्र-राज्य शासन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C11",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "सुरक्षा, विदेश नीति, वैश्विक समुदाय, यातायात/नागरिक सुरक्षा, दिव्यांगता",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C12",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "भूगोल: सौरमण्डल, पृथ्वी, ग्लोब, गतियाँ, मानचित्र",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C13",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "स्थलमण्डल, वायुमण्डल, जलमण्डल, धरातल के रूप",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C14",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "भारत का भूगोल: भौतिक स्वरूप, मृदा, जलवायु, संसाधन, यातायात",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C15",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "उत्तर प्रदेश का भूगोल",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C16",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "विश्व के प्राकृतिक प्रदेश; खनिज, उद्योग; आपदा प्रबन्धन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C17",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "पर्यावरणीय अध्ययन: संसाधन, संतुलन, प्रदूषण, अपशिष्ट, पर्यावरणविद, पुरस्कार, कैलेण्डर",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C18",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "गृह विज्ञान: स्वास्थ्य, पोषण, रोग, प्राथमिक उपचार, खाद्य संरक्षण, गृह कला",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C19",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "शारीरिक शिक्षा: व्यायाम, योग, खेल, पुरस्कार, नशा",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C20",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "संगीत: स्वर, राग, लय-ताल, गीत",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.C21",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "content",
+   "topic": "उद्यान विज्ञान एवं फल संरक्षण",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T01",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "सामाजिक अध्ययन की अवधारणा और पद्धति",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T02",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "कक्षा प्रक्रियाएँ, क्रियाकलाप, व्याख्यान",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T03",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "विवेचनात्मक चिंतन",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T04",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "पूछताछ, अनुभवजन्य साक्ष्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T05",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "पढ़ाने की समस्याएँ",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T06",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "प्रोजेक्ट कार्य",
+   "subtopics": []
+  },
+  {
+   "id": "UPTET.SST.T07",
+   "exam": "UPTET",
+   "paper": "P2",
+   "subject": "सामाजिक अध्ययन (Paper 2)",
+   "kind": "pedagogy",
+   "topic": "मूल्यांकन",
+   "subtopics": []
+  }
+ ]
+}
