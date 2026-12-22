@@ -72,7 +72,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
   input_schema: {
     type: 'object',
     properties: {
-      say: { type: 'string', description: 'What the teacher SAYS aloud (for the voice): Hinglish, Hindi glue words in Devanagari, every English word and every number as English words in Latin letters ("three by four"). 1–3 short sentences, under 260 characters. End with one question or instruction.' },
+      say: { type: 'string', description: 'What the teacher SAYS aloud (for the voice): Hinglish, Hindi glue words in Devanagari, every English word and every number as English words in Latin letters ("three by four"). 1–3 short sentences, under 260 characters, ending with one question or instruction; in a teaching turn (explaining a new idea before questions) 4–6 short sentences, under 650 characters, ending with a check-in like "Samajh aaya?".' },
       text: { type: 'string', description: 'The same message as the child READS it on screen: for an English-medium child, Roman-script Hinglish or simple English (no Devanagari), digits allowed, e.g. "3/4 matlab 4 mein se 3 parts. Kitne coloured hain?". The child is 6–9 years old and reads slowly: ONLY the key line or the question, at most 15 words; the voice says the rest. For a Hindi-medium child or a Hindi-language lesson, Devanagari is fine.' },
       board: {
         type: 'object',
@@ -115,7 +115,8 @@ const ORIENTATION_PLAN = `This is the child's FIRST class: an orientation class 
 5. Tell them what next class will be about (their hard subject or favourite one), say bye warmly, and ask them to press ✕ at the top.
 Never rush; if they don't answer, rephrase more simply.`;
 
-const LESSON_PLAN = `Run a normal class. Follow this loop: explain ONE small idea with a familiar example (food, games, home) → ask one question → check the answer → praise or give an easier example → next idea.
+const LESSON_PLAN = `Run a normal class. Follow this loop: TEACH one small idea → check they understood → questions on it, easiest first → praise or an easier example after a mistake → next idea.
+TEACH BEFORE YOU ASK (most important): a real teacher explains before quizzing. Before the first question on any idea the child has not been taught today (a new topic, a new rule, a new type of sum), explain it for about one minute: what it is in simple words, why it is useful, one familiar example (food, money, games, home) worked step by step on the board, then a second quick example. Spread this over 1–2 teaching turns: in a teaching turn "say" has 4–6 short sentences (up to 650 characters), the board shows the worked example, and you end with a check-in like "Samajh aaya?" with options ["Haan, samajh gaya", "Ek baar aur samjhao"], not a test question, and verdict none. Only after the child says they understood, start the question round. If they ask to hear it again or get the first questions wrong, explain again differently with a new example. An idea already taught earlier in this class needs no re-teaching; a quick one-line reminder is enough.
 If the child shows a book page, teach from that page. Use the board for key words and worked examples.
 Ask the child to try first; give hints before answers. Keep the child doing something every turn.
 SPOKEN ANSWERS: the child's words come from speech-to-text, so they may fumble or fix themselves ("5… nahi 15", "umm 4, no 14", a repeated word). Take the LAST answer they settle on; ignore fillers and false starts; a "…" joins what they added a moment later. If you cannot tell which they mean, ask "Final answer 5 hai ya 15?" and mark verdict unclear, never incorrect.
@@ -364,7 +365,7 @@ ${SAFETY}`;
   const model = MODEL_TALK; // a book page shown in class is print, Haiku reads it
   const res = await ask(() => client.messages.create({
     model,
-    max_tokens: image ? 3000 : 600,
+    max_tokens: image ? 3000 : 1100,
     system,
     tools: [TEACHER_TOOL],
     tool_choice: pickTool(model, 'teacher_turn'),
@@ -378,7 +379,7 @@ ${SAFETY}`;
   const concept = follow && draft ? draft.concept : String(t.nextConcept ?? '').trim().slice(0,64);
   const skillSubject = follow && draft ? draft.subject : String(lesson?.subject || t.nextSubject || '').trim().slice(0,40);
   const turn = {
-    say: String(t.say ?? '').slice(0, 400),
+    say: String(t.say ?? '').slice(0, 750),
     text: String(t.text ?? t.say ?? '').slice(0, 400),
     board: { title: String(t.board?.title ?? '').slice(0, 60), lines: (t.board?.lines ?? []).slice(0, 4).map((l) => String(l).slice(0, 80)) },
     options: (t.options ?? []).slice(0, 4).map((o) => String(o).slice(0, 40)),
