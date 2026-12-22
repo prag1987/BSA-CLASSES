@@ -1,6 +1,7 @@
 // The live AI class (cloud mode): the teaching engine runs the lesson turn by turn.
 // The first class for a child is an orientation class (the server decides from past lessons).
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { Icon, LoadError, LogoLoader, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
@@ -182,6 +183,10 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     if (!nums.length) return /\?/.test(onBoard) ? '' : q.length <= 70 ? q : '';
     return nums.every((n) => onBoard.includes(n)) ? '' : q;
   })();
+  // What the board shows: the key fact, then the question being asked right now (an older sum is wiped off).
+  const boardLines = !turn ? [] : askNow
+    ? [...turn.board.lines.filter((l) => !/\?/.test(l)).slice(0, 1), askNow]
+    : turn.board.lines.slice(0, 2);
   const [paused, setPaused] = useState(false);
   const [secs, setSecs] = useState(saved?.seconds ?? 0);
   const [saving, setSaving] = useState(false);
@@ -486,11 +491,9 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? "Priya Ma'am book check kar rahi hain…" : "Priya Ma'am aa rahi hain…") : 'Namaste!'}</span>
         ) : (
           <>
-            <span className="serif board-title" style={{ fontSize: 26 }}>{turn.board.title}</span>
             {!!turn.showPage && cur.bookId && cur.chapterId
-              ? <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />
-              : turn.board.lines.slice(0, 2).map((l, i) => <span key={i} className="board-line" style={{ fontSize: 22, fontWeight: 700, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
-            {askNow && <span className="board-ask" style={{ marginTop: 6, padding: '6px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.08)', fontSize: 18, fontWeight: 700, color: 'var(--yellow, #FFD66B)' }}>❓ {askNow}</span>}
+              ? <><span className="serif board-title" style={{ fontSize: 26 }}>{turn.board.title}</span><BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} /></>
+              : <ChalkWriting title={turn.board.title} lines={boardLines} />}
           </>
         )}
       </div>
@@ -697,3 +700,42 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     </div>
   );
 }
+
+/** The board's words, written like chalk: when they change, a duster wipes the old ones off,
+ *  then each line is written left to right, with the chalk moving along it. */
+function ChalkWriting({ title, lines }: { title: string; lines: string[] }) {
+  const key = JSON.stringify([title, lines]);
+  const [shown, setShown] = useState({ key, title, lines });
+  const [phase, setPhase] = useState<'write' | 'erase' | 'still'>('write');
+  const calm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    if (key === shown.key) return;
+    if (calm) { setShown({ key, title, lines }); setPhase('still'); return; }
+    setPhase('erase');
+    const t = window.setTimeout(() => { setShown({ key, title, lines }); setPhase('write'); }, 650);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // Time to write each line grows with its length, one after another.
+  const parts = [shown.title, ...shown.lines];
+  let at = 0.1;
+  const timing = parts.map((p) => { const d = Math.min(1.8, Math.max(0.45, p.length * 0.045)); const r = { delay: at, dur: d }; at += d + 0.15; return r; });
+  const writing = phase === 'write';
+  const lineStyle = (k: number): CSSProperties => writing ? { animationDelay: `${timing[k].delay}s`, animationDuration: `${timing[k].dur}s` } : {};
+  return (
+    <div className={`chalk-area ${phase}`} key={shown.key}>
+      {shown.title && (
+        <span className="chalk-wrap"><span className={`serif board-title ${writing ? 'chalk-write' : ''}`} style={{ fontSize: 26, ...lineStyle(0) }}>{shown.title}</span>
+          {writing && <span className="chalk-tip" style={lineStyle(0)} />}</span>
+      )}
+      {shown.lines.map((l, i) => (
+        <span key={i} className="chalk-wrap">
+          <span className={`board-line chalk-hand ${writing ? 'chalk-write' : ''}`} style={{ fontSize: 22, fontWeight: 700, color: i === 0 && shown.lines.length > 1 ? 'var(--peach)' : 'var(--chalk)', ...lineStyle(i + 1) }}>{l}</span>
+          {writing && <span className="chalk-tip" style={lineStyle(i + 1)} />}
+        </span>
+      ))}
+      {phase === 'erase' && <span className="duster" aria-hidden="true" />}
+    </div>
+  );
+}
+

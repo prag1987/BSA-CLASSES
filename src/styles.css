@@ -240,3 +240,19 @@ p { margin: 0; }
   .board-line { font-size: 28px !important; }
   .class-bar { padding: 4px 14px !important; }
 }
+
+/* Board: chalk handwriting, duster wipe, chalk tip that moves along the line being written */
+.chalk-area { position: relative; overflow: hidden; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.chalk-wrap { position: relative; display: inline-block; max-width: 100%; }
+.chalk-hand { font-family: 'Kalam', 'Noto Sans Devanagari', var(--font) !important; font-weight: 700; letter-spacing: 0.01em; line-height: 1.25; text-shadow: 0 0 1px rgba(255,255,255,0.35); }
+.chalk-write { clip-path: inset(-10% 100% -10% 0); animation-name: chalkWrite; animation-timing-function: steps(18, end); animation-fill-mode: forwards; }
+@keyframes chalkWrite { to { clip-path: inset(-10% 0 -10% 0); } }
+.chalk-tip { position: absolute; top: 55%; left: 0; width: 9px; height: 9px; border-radius: 3px; background: #f4f1e6; box-shadow: 0 0 6px rgba(255,255,255,0.7); opacity: 0; pointer-events: none;
+  animation-name: chalkTip; animation-timing-function: steps(18, end); animation-fill-mode: forwards; }
+@keyframes chalkTip { 0% { left: 0; opacity: 1; } 98% { left: 100%; opacity: 1; } 100% { left: 100%; opacity: 0; } }
+.chalk-area.erase > .chalk-wrap { animation: chalkErase 0.6s ease-in forwards; }
+@keyframes chalkErase { 0% { opacity: 1; filter: blur(0); clip-path: inset(0 0 0 0); } 100% { opacity: 0.15; filter: blur(2px); clip-path: inset(0 0 0 100%); } }
+.duster { position: absolute; top: 50%; left: -10%; width: 92px; height: 46px; margin-top: -23px; border-radius: 8px; pointer-events: none;
+  background: linear-gradient(#8A5A33 0 45%, #d9d4c5 45% 100%); box-shadow: 0 6px 14px rgba(0,0,0,0.35); animation: dusterWipe 0.6s ease-in-out forwards; }
+@keyframes dusterWipe { 0% { left: -12%; transform: rotate(-6deg) translateY(-30px); } 50% { transform: rotate(4deg) translateY(25px); } 100% { left: 100%; transform: rotate(-4deg) translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .chalk-write, .chalk-tip, .duster, .chalk-area.erase > .chalk-wrap { animation: none !important; clip-path: none !important; } .chalk-tip, .duster { display: none; } }
