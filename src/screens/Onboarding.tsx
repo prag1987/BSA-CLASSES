@@ -18,7 +18,7 @@ export function Welcome() {
       type="button"
       onClick={next}
       aria-label="Start: tap anywhere"
-      className="screen orange"
+      className="screen orange narrow"
       style={{ border: 0, width: '100%', justifyContent: 'space-between', alignItems: 'center', padding: '72px 24px 48px', textAlign: 'center' }}
     >
       <span aria-hidden="true" style={{ position: 'absolute', width: 420, height: 420, borderRadius: '50%', background: 'var(--orange-soft)', top: 150, left: '50%', marginLeft: -210, zIndex: -1 }} />
@@ -63,7 +63,7 @@ export function Login() {
     }
   };
   return (
-    <div className="screen orange flush">
+    <div className="screen orange flush narrow">
       <div style={{ height: 330, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, position: 'relative', overflow: 'hidden' }}>
         <span aria-hidden="true" style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: 'var(--orange-soft)', top: -40, right: -90 }} />
         <span aria-hidden="true" style={{ position: 'absolute', width: 140, height: 140, borderRadius: '50%', background: 'var(--orange-soft)', bottom: 10, left: -50 }} />
@@ -137,7 +137,7 @@ export function ParentSetup() {
   const titles = resetOnly ? ['Set a new PIN'] : ['Set up your family', 'How should the teacher explain?', 'Allow mic and camera'];
   const canNext = step === 0 ? match : true;
   return (
-    <div className="screen navy" style={{ gap: 18 }}>
+    <div className="screen navy narrow" style={{ gap: 18 }}>
       <Doodles />
       <div className="row">
         <button className="icon-btn" onClick={back} aria-label="Back"><Icon name="back" stroke={2.5} /></button>
@@ -191,7 +191,7 @@ export function ParentSetup() {
         <>
           <div className="card" style={{ padding: '6px 16px' }}>
             {perms.map((p) => (
-              <div key={p.k} className="row" style={{ height: 64, justifyContent: 'space-between' }}>
+              <div key={p.k} className="row" style={{ height: 64, justifyContent: 'space-between', cursor: 'pointer' }} onClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; setPerm({ ...perm, [p.k]: !perm[p.k] }); }}>
                 <span className="col" style={{ gap: 2 }}>
                   <span style={{ fontSize: 15, fontWeight: 600 }}>{p.t}</span>
                   <span style={{ fontSize: 12 }} className="muted">{p.s}</span>
@@ -230,7 +230,7 @@ export function AddChild() {
     }
   };
   return (
-    <div className="screen navy flush">
+    <div className="screen navy flush narrow">
       <Doodles />
       <div style={{ background: 'var(--orange)', borderRadius: '0 0 32px 32px', padding: '20px 22px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -247,7 +247,7 @@ export function AddChild() {
         <div style={{ display: 'flex', gap: 10 }} role="group" aria-label="Avatar colour">
           {AVATAR_COLORS.map(([hex, label]) => (
             <button key={hex} type="button" aria-label={label} aria-pressed={hex === color} onClick={() => setColor(hex)}
-              style={{ width: 30, height: 30, borderRadius: '50%', border: 0, background: hex, boxShadow: hex === color ? '0 0 0 3px var(--navy), 0 0 0 5px #fff' : 'none' }} />
+              style={{ width: 44, height: 44, borderRadius: '50%', border: 0, background: hex, color: '#fff', fontSize: 20, fontWeight: 900, boxShadow: hex === color ? '0 0 0 3px var(--navy), 0 0 0 5px #fff' : 'none' }}>{hex === color ? '✓' : ''}</button>
           ))}
         </div>
       </div>

@@ -68,6 +68,7 @@ export function Who() {
 export function StudentHome() {
   const child = useActiveChild();
   const { state } = useStore();
+  const toast = useToast();
   if (!child) { go('who'); return null; }
   const timing = timingOf(state, child);
   const doneToday = classesOn(state, child.id, todayISO()) > 0;
@@ -75,10 +76,10 @@ export function StudentHome() {
   const days = new Set(mine.map((s) => s.date));
   const extra = mine.length - days.size;
   const badges = [
-    { name: 'First Class', color: '#FFC93C', got: mine.length >= 1 },
-    { name: '5 Classes', color: '#3DD6B5', got: days.size >= 5 },
-    { name: 'Extra Effort', color: '#FFB48A', got: extra >= 1 },
-    { name: '20 Classes', color: '#7FA8FF', got: days.size >= 20 },
+    { name: 'First Class', color: '#FFC93C', got: mine.length >= 1, how: `Pehli poori class karo (${Math.min(mine.length, 1)}/1)` },
+    { name: '5 Classes', color: '#3DD6B5', got: days.size >= 5, how: `5 din class karo (${Math.min(days.size, 5)}/5)` },
+    { name: 'Extra Effort', color: '#FFB48A', got: extra >= 1, how: 'Ek din mein 2 classes karo' },
+    { name: '20 Classes', color: '#7FA8FF', got: days.size >= 20, how: `20 din class karo (${Math.min(days.size, 20)}/20)` },
   ];
   return (
     <div className="screen green" style={{ gap: 18 }}>
@@ -105,14 +106,16 @@ export function StudentHome() {
         <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 15 }}>My badges</h2><span className="small muted">{badges.filter((b) => b.got).length} earned</span></div>
         <div style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
           {badges.map((b) => (
-            <div key={b.name} className="col" style={{ alignItems: 'center', gap: 4, width: 72, flex: 'none', opacity: b.got ? 1 : 0.35 }}>
+            <button key={b.name} type="button" className="col" onClick={() => toast.show(b.got ? `${b.name} mil gaya! 🎉` : b.how)} aria-label={`${b.name}: ${b.got ? 'mil gaya' : b.how}`}
+              style={{ alignItems: 'center', gap: 4, width: 76, flex: 'none', opacity: b.got ? 1 : 0.45, border: 0, background: 'transparent', color: 'inherit', padding: 0 }}>
               <Medal color={b.color} size={40} label={`${b.name}${b.got ? '' : ' (locked)'}`} />
-              <span style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>{b.name}</span>
-            </div>
+              <span style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>{b.name}</span>
+            </button>
           ))}
         </div>
       </div>
       <TodayStrip childId={child.id} doneToday={doneToday} />
+      {toast.node}
       <div className="grid2 spacer" style={{ gap: 10 }}>
         <a href="#/tests" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Weekly test</span><span className="small" style={{ color: 'var(--peach)' }}>One subject a day</span></a>
         <a href="#/exam" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Exam prep</span><span className="small" style={{ color: 'var(--peach)' }}>Revise · mock · mistakes</span></a>

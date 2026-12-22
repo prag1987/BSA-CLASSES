@@ -23,7 +23,7 @@ export function LibraryLive({ header }: { header: React.ReactNode }) {
   useEffect(() => setBookId(null), [child?.cls]);
 
   return (
-    <div className="screen navy" style={{ gap: 12 }}>
+    <div className="screen navy" style={{ gap: 12 }} data-wide="library">
       {header}
       {classAway.label && (
         <a href="#/classroom" onClick={() => { classAway.label = ''; classAway.back = true; }} className="row" style={{ gap: 10, padding: '12px 14px', borderRadius: 16, background: 'var(--orange)', color: 'var(--ink)', textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
@@ -141,7 +141,7 @@ function BookList({ cls, books, onOpen }: { cls: number; books: BookDoc[] | null
         </div>
       )}
 
-      <div className="col" style={{ gap: 6 }}>
+      <div className="col tile-grid" style={{ gap: 6 }}>
         {books.map((b) => (
           <button key={b.id} onClick={() => onOpen(b.id)} className="row" style={{ minHeight: 52, borderRadius: 12, border: 0, background: 'var(--navy-card)', color: '#fff', gap: 10, padding: '8px 12px', textAlign: 'left' }}>
             <span style={{ fontSize: 11, fontWeight: 800, width: 60, flex: 'none' }} className="muted">{b.subject}</span>

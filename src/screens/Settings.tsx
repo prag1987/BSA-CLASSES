@@ -45,7 +45,7 @@ function EditChild({ child, onDone }: { child: Child; onDone: () => void }) {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} role="group" aria-label="Avatar colour">
         {AVATAR_COLORS.map(([hex, label]) => (
           <button key={hex} type="button" aria-label={label} aria-pressed={hex === color} onClick={() => setColor(hex)}
-            style={{ width: 32, height: 32, borderRadius: '50%', border: 0, background: hex, boxShadow: hex === color ? '0 0 0 3px var(--navy-card), 0 0 0 5px #fff' : 'none' }} />
+            style={{ width: 44, height: 44, borderRadius: '50%', border: 0, background: hex, color: '#fff', fontSize: 20, fontWeight: 900, boxShadow: hex === color ? '0 0 0 3px var(--navy-card), 0 0 0 5px #fff' : 'none' }}>{hex === color ? '✓' : ''}</button>
         ))}
       </div>
       {err && <span role="alert" className="note">{err}</span>}
@@ -81,7 +81,7 @@ export function Settings() {
   const [open, setOpen] = useState<{ id: string; what: 'edit' | 'remove' } | null>(null);
   const [leaving, setLeaving] = useState(false);
   return (
-    <div className="screen navy">
+    <div className="screen navy dash">
       <Doodles opacity={0.06} />
       <ParentHeader title="Settings" current="settings" />
 

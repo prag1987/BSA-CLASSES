@@ -12,7 +12,7 @@ export async function hasLessons(childId: string) {
 }
 
 export type Turn = { role: 'teacher' | 'child'; text: string };
-export type TeacherTurn = { activity?: 'none'|'chat'|'quiz'|'game'; stars?: number; showPage?: number; askBooks?: boolean; phase?:string; revision: number; say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
+export type TeacherTurn = { activity?: 'none'|'chat'|'quiz'|'game'; stars?: number; showPage?: number; askBooks?: boolean; notebook?: { questions: string[]; minutes: number }; diary?: string[]; phase?:string; revision: number; say: string; text?: string; board: { title: string; lines: string[] }; options: string[]; selfSolved: boolean; orientation: boolean };
 export type CopyResult = {
   taskStatus?:string; pages: number;
   subject: string; readable: boolean; praise: string; neatness: string; correct: number; total: number;
@@ -55,7 +55,7 @@ export async function endClass(input: ClassExtras & { revision:number; seconds:n
   return (await fn<typeof input & { action: 'end' }, { summary: string; topic: string; summaryStatus: string }>('teach')({ ...input, action: 'end' })).data;
 }
 
-export async function checkCopy(input: { taskId?:string; childId: string; images: string[] }) {
+export async function checkCopy(input: { taskId?:string; childId: string; images: string[]; questions?: string[] }) {
   return (await fn<typeof input, CopyResult>('checkCopy')(input)).data;
 }
 

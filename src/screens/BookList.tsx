@@ -62,7 +62,7 @@ export function BookList({ childId, books, onOpen, tileStyle }: { childId: strin
           ))}
         </div>
       )}
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col tile-grid" style={{ gap: 8 }}>
         {shown.map((b) => (
           <button key={b.id} style={{ ...tileStyle, ...(recent?.id === b.id ? { boxShadow: 'inset 0 0 0 2px #FF8A57' } : {}) }} onClick={() => { rememberBook(childId, b); onOpen(b); }}>
             <span className="small" style={{ width: 64, flex: 'none', color: 'var(--peach)', fontWeight: 800 }}>{b.subject}</span>

@@ -5,7 +5,7 @@ import { Icon, LoadError, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
-import { classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
+import { checkCopy, classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady, type ChapterDoc } from '../library';
 import { BriefProgress } from './BriefProgress';
 import { BookPage } from './BookPage';
@@ -108,7 +108,7 @@ function LessonPicker({ childId, cls, name, onPick, onClose }: { childId: string
               <button className="btn chalk" style={{ fontFamily: 'var(--font)', fontSize: 15 }} onClick={() => onPick({ label: book?.subject ?? 'Class' })}>Phir bhi {book?.subject} padho</button>
             </>
           ) : (
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col tile-grid" style={{ gap: 8 }}>
               {rows.map((c) => (
                 <button key={c.no} style={{ ...tile, opacity: c.id && !c.ready ? 0.65 : 1 }} disabled={!!c.id && !c.ready} onClick={() => onPick(c.id ? { bookId, chapterId: c.id, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` } : { bookId, contentsNo: c.no, label: `${book?.subject ?? ''} · Ch ${c.no}: ${c.title}` })}>
                   <span className="display" style={{ width: 48, flex: 'none', color: 'var(--peach)', fontWeight: 800, fontSize: 13 }}>Ch {c.no}</span>
@@ -146,6 +146,9 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [autoPending, setAutoPending] = useState(false);
   const [draft, setDraft] = useState('');
   const [heard, setHeard] = useState('');
+  // A spoken answer waits 1 second before it is sent, so a child who fumbles ("5… nahi, 15") can add to it or fix it.
+  const [pending, setPending] = useState('');
+  const pendingTimer = useRef<number | undefined>(undefined);
   const [paused, setPaused] = useState(false);
   const [secs, setSecs] = useState(saved?.seconds ?? 0);
   const [saving, setSaving] = useState(false);
@@ -156,6 +159,13 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [switching, setSwitching] = useState(false);
   const [more, setMore] = useState(false);
   const [booksPin, setBooksPin] = useState(false);
+  // Notebook work: questions to solve in the copy, a countdown, then a photo of the copy is checked.
+  const [work, setWork] = useState<{ questions: string[]; left: number; extra: number; checking: boolean } | null>(null);
+  const copyInput = useRef<HTMLInputElement | null>(null);
+  const workRef = useRef(false);
+  useEffect(() => { workRef.current = !!work; }, [work]);
+  const timeUp = work?.left === 0;
+  useEffect(() => { if (timeUp) sayText(hindi ? 'Time ho gaya! Jitna hua, copy ki photo bhejo.' : 'Time is up! Send a photo of what you have done.', voiceLang); }, [timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmRestart, setConfirmRestart] = useState(false);
   const cameraInput = useRef<HTMLInputElement | null>(null);
   const [label, setLabel] = useState(plan.label);
@@ -168,7 +178,11 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   useEffect(() => {
     if (paused || saving) return;
-    const t = setInterval(() => { if (navigator.onLine) setSecs((s) => s + 1); }, 1000);
+    const t = setInterval(() => {
+      if (!navigator.onLine) return;
+      setSecs((s) => s + 1);
+      setWork((w) => (w && !w.checking && w.left > 0 ? { ...w, left: w.left - 1 } : w));
+    }, 1000);
     return () => clearInterval(t);
   }, [paused, saving]);
   useEffect(() => {
@@ -195,6 +209,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       if (!active.current || closing.current) return;
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
+      if (t.notebook?.questions.length) setWork({ questions: t.notebook.questions, left: t.notebook.minutes * 60, extra: 0, checking: false });
       if (switchTo) { setLabel(switchTo.label); setCur({ bookId: switchTo.bookId, chapterId: switchTo.chapterId ?? '' }); }
       setTurn(t);
       if (t.stars) setStars((n) => n + (t.stars ?? 0));
@@ -222,6 +237,17 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   if (!child) { go('who'); return null; }
 
+  const sendPending = (text: string) => { window.clearTimeout(pendingTimer.current); setPending(''); if (text.trim()) void step('reply', text.trim()); };
+  const queueAnswer = (text: string) => {
+    window.clearTimeout(pendingTimer.current);
+    setPending((prev) => {
+      const all = prev ? `${prev} … ${text}` : text;
+      pendingTimer.current = window.setTimeout(() => sendPending(all), 1000);
+      return all;
+    });
+  };
+  const holdPending = () => window.clearTimeout(pendingTimer.current);
+
   const listen = () => {
     window.clearTimeout(autoListenTimer.current);
     setAutoPending(false);
@@ -229,15 +255,24 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     if (listening) { rec.current?.stop(); return; }
     stopVoice();
     const r = new SpeechRec();
-    r.lang = voiceLang;
+    // English-medium child: listen in Indian English (Hindi words come out in Roman letters, which the teacher understands).
+    // Hindi-medium child, or a Hindi lesson: listen in Hindi.
+    r.lang = /hindi/i.test(child?.medium ?? '') || /hindi|हिंदी|हिन्दी/i.test(label) ? 'hi-IN' : 'en-IN';
     r.interimResults = false;
     let got = false;
     r.onresult = (e) => {
       const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
-      if (text) { got = true; setMicMessage(''); void step('reply', text); }
+      if (text) { got = true; setMicMessage(''); queueAnswer(text); }
     };
     const done = () => { window.clearTimeout(listenTimer.current); setListening(false); };
-    r.onend = () => { done(); if (!got) setMicMessage((m) => m || 'Kuch sunai nahi diya. Mic dabakar phir bolo, ya Type karo.'); };
+    r.onend = () => {
+      done();
+      if (!got) {
+        // Nothing new said after "Aur bolo": send what was already heard.
+        setPending((p) => { if (p) { pendingTimer.current = window.setTimeout(() => sendPending(p), 1200); } return p; });
+        setMicMessage((m) => m || 'Kuch sunai nahi diya. Mic dabakar phir bolo, ya Type karo.');
+      }
+    };
     r.onerror = (e) => {
       done();
       const code = e?.error ?? '';
@@ -258,7 +293,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   useEffect(() => {
     const unsubscribe = onVoiceEnded(() => {
       window.clearTimeout(autoListenTimer.current);
-      if (paused || busy || saving || listening || typing || closing.current) return;
+      if (paused || busy || saving || listening || typing || closing.current || workRef.current) return;
       setAutoPending(true);
       autoListenTimer.current = window.setTimeout(() => {
         setAutoPending(false);
@@ -268,6 +303,27 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     return () => { unsubscribe(); window.clearTimeout(autoListenTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused, busy, saving, listening, typing]);
+
+  const submitCopy = async (file: File) => {
+    if (!work || !child) return;
+    const qs = work.questions;
+    setWork({ ...work, checking: true });
+    try {
+      const img = await photoToBase64(file, 1600);
+      const r = await checkCopy({ childId: child.id, images: [img], questions: qs });
+      const wrong = r.items.filter((i) => !i.correct && !i.uncertain);
+      const unsure = r.items.filter((i) => i.uncertain).length;
+      const msg = !r.readable
+        ? '(Copy checked: photo saaf nahi thi, kuch padha nahi gaya.)'
+        : `(Copy checked: ${r.correct}/${r.total || qs.length} sahi.${wrong.length ? ' Galat: ' + wrong.map((i) => `"${i.question}" mein likha "${i.childAnswer}" (sahi: ${i.fix})`).join('; ') + '.' : ''}${unsure ? ` ${unsure} saaf nahi dikhe.` : ''})`;
+      setWork(null);
+      if (!r.readable) toast.show('Photo saaf nahi aayi. Copy seedhi rakhkar phir bhejo');
+      await step('reply', msg);
+    } catch (e) {
+      setWork((w) => (w ? { ...w, checking: false } : w));
+      toast.show((e as Error).message || 'Copy check nahi hua, phir try karo');
+    }
+  };
 
   const end = async () => {
     if (saving || closing.current || busy) return;
@@ -345,6 +401,16 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
       {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
+      {pending && !busy && (
+        <div className="col" style={{ alignSelf: 'flex-end', maxWidth: '90%', gap: 8, background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '10px 12px' }}>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>{pending}</span>
+          <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+            <button className="btn chalk" style={{ width: 'auto', height: 40, padding: '0 12px', fontSize: 13 }} onClick={() => { holdPending(); setDraft(pending); setPending(''); setTyping(true); }}>✏️ Badlo</button>
+            <button className="btn chalk" style={{ width: 'auto', height: 40, padding: '0 12px', fontSize: 13 }} onClick={() => { holdPending(); listen(); }}>🎤 Aur bolo</button>
+            <button className="btn primary" style={{ width: 'auto', height: 40, padding: '0 14px', fontSize: 13 }} onClick={() => sendPending(pending)}>Bhejo ➤</button>
+          </div>
+        </div>
+      )}
       {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}>{heard}</div>}
       {busy && turn ? (
         <div role="status" className="row" style={{ background: '#24533F', borderRadius: 18, padding: '14px', fontSize: 17, gap: 10 }}>
@@ -358,13 +424,49 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
 
+      {work && (() => {
+        const mm = Math.floor(work.left / 60), ss = work.left % 60;
+        const over = work.left === 0;
+        return (
+          <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: 'var(--chalk)', color: 'var(--green)' }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📒 Copy work</span>
+              <span className="display" aria-live="polite" style={{ fontSize: 26, fontWeight: 900, color: over ? '#C9302C' : work.left <= 60 ? 'var(--orange-deep)' : 'var(--green)' }}>{over ? 'Time!' : `${mm}:${String(ss).padStart(2, '0')}`}</span>
+            </div>
+            <ol style={{ margin: 0, paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {work.questions.map((q, i) => <li key={i} style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{q}</li>)}
+            </ol>
+            <span style={{ fontSize: 13, color: '#3D5C4F' }}>{over ? 'Time khatam! Jitna hua utna photo bhejo.' : 'Copy mein likho. Ho jaaye to photo bhejo.'}</span>
+            <button className="btn primary" style={{ height: 56, fontSize: 17 }} disabled={work.checking || busy} onClick={() => copyInput.current?.click()}>
+              {work.checking ? "Ma'am copy check kar rahi hain…" : '📷 Copy ki photo bhejo'}
+            </button>
+            {work.extra < 2 && !work.checking && (
+              <button className="btn chalk" style={{ height: 46, fontSize: 15, boxShadow: 'inset 0 0 0 2px #a9b8ae' }}
+                onClick={() => { setWork({ ...work, left: work.left + 300, extra: work.extra + 1 }); sayText(hindi ? 'Theek hai, paanch minute aur.' : 'Okay, five more minutes.', voiceLang); toast.show('5 minute aur mil gaye'); }}>
+                ⏰ 5 minute aur chahiye
+              </button>
+            )}
+          </div>
+        );
+      })()}
+      <input ref={copyInput} type="file" accept="image/*" capture="environment" className="sr-only" aria-hidden="true" tabIndex={-1}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void submitCopy(f); }} />
+      {!work && !!turn?.diary?.length && (
+        <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: '#FFF4D6', color: '#3A2A08' }}>
+          <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📔 Diary mein likho</span>
+          <ol style={{ margin: 0, paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {turn.diary.map((d, i) => <li key={i} style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35 }}>{d}</li>)}
+          </ol>
+          <button className="btn primary" style={{ height: 52, fontSize: 16 }} disabled={busy} onClick={() => void step('reply', "Ma'am, diary mein likh liya")}>✓ Likh liya</button>
+        </div>
+      )}
       {turn?.askBooks && !busy && (
         <button className="btn" onClick={() => { stopVoice(); setBooksPin(true); }}
           style={{ height: 64, borderRadius: 18, background: 'var(--chalk)', color: 'var(--green)', fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 5px 0 #a9b8ae' }}>
           📚 Books add karo <span style={{ fontSize: 13, fontWeight: 600 }}>(Papa / Mummy)</span>
         </button>
       )}
-      {turn && turn.options.length > 0 && (
+      {!work && !turn?.diary?.length && turn && turn.options.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {turn.options.map((o) => (
             <button key={o} className="btn chalk" disabled={busy} style={{ width: 'auto', minWidth: 72, height: 54, padding: '0 20px', fontFamily: 'var(--font)', fontSize: 20, fontWeight: 800 }} onClick={() => step('reply', o)}>{o}</button>

@@ -27,14 +27,14 @@ const PARENT_TABS = [
 export function ParentHeader({ title, current }: { title: string; current: string }) {
   return (
     <>
-      <div className="row" style={{ gap: 10 }}>
+      <div className="row span-all" style={{ gap: 10 }}>
         <a className="icon-btn" href="#/who" aria-label="Leave Parent Zone"><Icon name="back" stroke={2.5} /></a>
         <div className="grow col" style={{ gap: 0 }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--peach)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Parent Zone</span>
           <h1 style={{ fontSize: 20 }}>{title}</h1>
         </div>
       </div>
-      <nav aria-label="Parent Zone" style={{ display: 'grid', gridTemplateColumns: `repeat(${PARENT_TABS.length}, minmax(0, 1fr))`, gap: 4, padding: 4, borderRadius: 18, background: 'var(--navy-card)' }}>
+      <nav className="span-all" aria-label="Parent Zone" style={{ display: 'grid', gridTemplateColumns: `repeat(${PARENT_TABS.length}, minmax(0, 1fr))`, gap: 4, padding: 4, borderRadius: 18, background: 'var(--navy-card)' }}>
         {PARENT_TABS.map((t) => {
           const on = t.to === current;
           return (
@@ -79,7 +79,7 @@ export function Attendance() {
   const todayText =
     todayS === 'taken' ? 'Class done today ✓' : todayS === 'off' ? 'Weekly off today' : todayS === 'holiday' ? 'Holiday today' : `Class at ${formatTime(timing.mins)}`;
   return (
-    <div className="screen navy">
+    <div className="screen navy dash">
       <Doodles opacity={0.06} />
       <ParentHeader title="Attendance" current="parent" />
       <SetupChecklist />
@@ -124,7 +124,7 @@ export function Attendance() {
         </div>
         <span className="note">No punch needed: present is marked when a class runs at least {state.presentMinutes || 20} minutes{state.mode === 'local' ? ' (prototype: any finished class counts)' : ''}. A second class the same day shows as +1 extra.</span>
       </div>
-      <div className="card row" style={{ justifyContent: 'space-between' }}>
+      <div className="card row" style={{ justifyContent: 'space-between', cursor: 'pointer' }} onClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; void actions.setMissedAlert(!state.missedAlert); }}>
         <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 14, fontWeight: 700 }}>Missed-class alert</span><span className="small muted">Notify me &amp; parents the same day</span></span>
         <Toggle on={state.missedAlert} label="Missed-class alert" onChange={(v) => actions.setMissedAlert(v)} />
       </div>
@@ -211,7 +211,7 @@ function TimingForm({ childId, id, setId }: { childId: string; id: string | null
   };
   const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   return (
-    <div className="screen navy">
+    <div className="screen navy dash">
       <ParentHeader title="Study time" current="timing" />
       <ChildChips value={id} onChange={setId} />
       <div className="card hot col" style={{ gap: 12, padding: 16, boxShadow: 'none' }}>
@@ -251,12 +251,12 @@ function TimingForm({ childId, id, setId }: { childId: string; id: string | null
               <span style={{ fontSize: 10, fontWeight: 700 }}>{new Date(h.date).toLocaleDateString('en-IN', { month: 'short' }).toUpperCase()}</span>
             </span>
             <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{h.name}</span>
-            <button className="icon-btn" style={{ background: 'transparent', width: 36, height: 36 }} aria-label={`Remove ${h.name}`} onClick={() => actions.removeHoliday(h.date)}><Icon name="close" size={18} color="var(--muted)" /></button>
+            <button className="icon-btn" style={{ background: 'transparent', width: 44, height: 44 }} aria-label={`Remove ${h.name}`} onClick={() => actions.removeHoliday(h.date)}><Icon name="close" size={18} color="var(--muted)" /></button>
           </div>
         ))}
         <div className="row" style={{ gap: 8 }}>
           <label className="sr-only" htmlFor="hd-date">Holiday date</label>
-          <input id="hd-date" type="date" className="input" style={{ height: 44, flex: 1.1, padding: '0 10px', fontSize: 14, colorScheme: 'dark' }} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+          <input id="hd-date" type="date" lang="en-IN" className="input" style={{ height: 44, flex: 1.1, padding: '0 10px', fontSize: 14, colorScheme: 'dark' }} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
           <label className="sr-only" htmlFor="hd-name">Holiday name</label>
           <input id="hd-name" className="input" style={{ height: 44, flex: 1, fontSize: 14 }} placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <button className="icon-btn" style={{ background: 'var(--orange)', color: 'var(--ink)' }} aria-label="Add holiday" disabled={!newDate}
@@ -295,7 +295,7 @@ export function ReportCard() {
     { name: 'Extra Effort', color: '#FFB48A', got: mine.length - days >= 1 },
     { name: '20 Classes', color: '#7FA8FF', got: days >= 20 },
   ];
-  return <div className="screen navy" style={{gap:12,overflowY:'auto'}}>
+  return <div className="screen navy dash" style={{gap:12,overflowY:'auto'}}>
     <ParentHeader title="Report card" current="report" />
     <ChildChips value={id} onChange={setId} />
     <div className="card col" style={{ gap: 10, padding: 16 }}>
@@ -321,6 +321,6 @@ export function BookLibrary() {
 }
 
 function BookLibrarySample() {
-  return <div className="screen navy"><ParentHeader title="Book library" current="library"/>
+  return <div className="screen navy dash"><ParentHeader title="Book library" current="library"/>
     <p role="alert">Offline demo · upload unavailable. Open the cloud app and sign in to save books.</p></div>;
 }
