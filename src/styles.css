@@ -189,6 +189,10 @@ p { margin: 0; }
   .tile-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .who-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 210px)) !important; gap: 16px; }
   .who-grid > button { height: 170px !important; }
+  /* Who's learning: content sits together in the middle of the screen, the start button right under the cards */
+  .screen.who { justify-content: center; }
+  .screen.who > .row:first-of-type { position: absolute; top: 24px; left: max(28px, calc(50% - 380px)); right: max(28px, calc(50% - 380px)); }
+  .screen.who .who-go { margin-top: 8px; align-self: flex-start; max-width: 440px; }
   .screen > .btn, .screen > a.btn { width: 100%; max-width: 460px; align-self: center; }
   .modal { max-width: 560px; border-radius: 28px; margin-bottom: 24px; }
   /* Parent Zone: cards in two columns; header, tabs and child chips across the top */

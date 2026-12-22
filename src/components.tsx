@@ -287,10 +287,23 @@ export function LoadError({ what, onRetry }: { what: string; onRetry?: () => voi
 }
 
 /** "📲 App install karo" — shows only when the phone can install the app (Android Chrome) or on iPhone (steps). */
-export function InstallApp({ compact }: { compact?: boolean }) {
+export function InstallApp({ compact, pill }: { compact?: boolean; pill?: boolean }) {
   const [, tick] = useState(0);
   useEffect(() => onInstallChange(() => tick((n) => n + 1)), []);
   const [iosHelp, setIosHelp] = useState(false);
+  if (pill) {
+    // Small header button next to "Parent": only when this device can actually install the app.
+    if (isInstalled() || (!canInstall() && !isIos())) return null;
+    return (
+      <span style={{ position: 'relative' }}>
+        <button className="icon-btn" style={{ width: 'auto', padding: '0 12px', gap: 6, fontSize: 13, fontWeight: 600, background: 'var(--blue)', color: '#fff' }}
+          onClick={() => (canInstall() ? void installApp() : setIosHelp(!iosHelp))} aria-label="App install karo">
+          📲 <span>App install</span>
+        </button>
+        {iosHelp && <span className="note" style={{ position: 'absolute', right: 0, top: 50, width: 240, zIndex: 5, padding: 10, borderRadius: 12, background: 'var(--navy)', color: '#fff' }}>Safari में नीचे Share (⬆) दबाओ → "Add to Home Screen" → Add।</span>}
+      </span>
+    );
+  }
   if (isInstalled()) return compact ? null : <span className="small muted">✓ App इस phone पर install है।</span>;
   if (canInstall()) return (
     <button className="btn blue" style={{ height: compact ? 44 : 48, fontSize: 14 }} onClick={() => void installApp()}>📲 Phone पर App install करो</button>

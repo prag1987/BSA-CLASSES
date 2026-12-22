@@ -25,13 +25,16 @@ export function Who() {
     );
   }
   return (
-    <div className="screen green" style={{ gap: 22 }}>
+    <div className="screen green who" style={{ gap: 22 }}>
       <Doodles opacity={0.1} />
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <LogoTile size={58} />
-        <button className="icon-btn" style={{ width: 'auto', padding: '0 12px', gap: 6, fontSize: 13, fontWeight: 600 }} onClick={() => gate('parent')} aria-label="Parent zone, needs PIN">
-          <Icon name="lock" size={18} color="var(--peach)" /> Parent
-        </button>
+        <span className="row" style={{ gap: 8 }}>
+          <InstallApp pill />
+          <button className="icon-btn" style={{ width: 'auto', padding: '0 12px', gap: 6, fontSize: 13, fontWeight: 600 }} onClick={() => gate('parent')} aria-label="Parent zone, needs PIN">
+            <Icon name="lock" size={18} color="var(--peach)" /> Parent
+          </button>
+        </span>
       </div>
       <div className="col">
         <h1 style={{ fontSize: 26 }}>Who’s learning <span style={{ color: '#FF8A57' }}>now?</span></h1>
@@ -56,8 +59,7 @@ export function Who() {
           <span style={{ fontSize: 11, display: 'flex', gap: 4, alignItems: 'center' }}><Icon name="lock" size={12} /> Parent PIN</span>
         </button>
       </div>
-      <InstallApp compact />
-      <button className="btn primary spacer" style={{ height: 58 }} onClick={() => go('home')}>
+      <button className="btn primary spacer who-go" style={{ height: 58 }} onClick={() => go('home')}>
         I’m {active?.name} — let’s go <Icon name="play" size={20} color="var(--ink)" />
       </button>
       {modal}
