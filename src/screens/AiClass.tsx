@@ -287,6 +287,10 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     if (!SpeechRec) { setTyping(true); setMicMessage('Is browser mein voice input nahi hai. Type karke jawab do.'); return; }
     if (listening) { rec.current?.stop(); return; }
     stopVoice();
+    // First time on a computer or phone: the browser asks for the mic. Say what to press.
+    void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => {
+      if (p.state === 'prompt') setMicMessage('Browser mic ki permission maangega: "Allow" dabao, taaki Ma\'am aapki baat sun sakein.');
+    }).catch(() => undefined);
     const r = new SpeechRec();
     // English-medium child: listen in Indian English (Hindi words come out in Roman letters, which the teacher understands).
     // Hindi-medium child, or a Hindi lesson: listen in Hindi.
@@ -294,6 +298,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     r.interimResults = false;
     let got = false;
     r.onresult = (e) => {
+      setMicMessage('');
       const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
       if (text) { got = true; setMicMessage(''); queueAnswer(text); }
     };
