@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { Icon, LoadError, LogoLoader, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
-import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
+import { noVoice, onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
 import { checkCopy, classAway, recoverClass, type SavedClass, endClass, hasLessons, photoToBase64, teacherTurn, nextClass, type ClassExtras, type TeacherTurn, type Turn } from '../engine';
 import { useBooks, useChapters, chapterReady, type ChapterDoc } from '../library';
 import { BriefProgress } from './BriefProgress';
@@ -259,7 +259,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       setTurn(t);
       if (t.stars) setStars((n) => n + (t.stars ?? 0));
       setHistory([...sent, { role: 'teacher', text: t.say }]);
-      if (t.say) void sayText(t.say, voiceLang);
+      if (t.say) void sayText(t.say, voiceLang); else noVoice();
     } catch (e) {
       if (!active.current) return;
       const err = e as { code?: string; message?: string };
@@ -397,6 +397,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     const unsubscribe = onVoiceEnded(() => {
       window.clearTimeout(autoListenTimer.current);
       if (paused || busy || saving || listening || typing || closing.current || workRef.current) return;
+      // A reading card or the books card has its own buttons: don't open the answer mic over them.
+      if (turnRef.current?.readAloud || turnRef.current?.askBooks) return;
       // The child asked for time ("ruko, 2 minute"): don't open the mic; they press it when ready.
       if (turnRef.current?.wait) { setMicMessage('Apna time lo. Jab ready ho, mic dabakar bolo.'); return; }
       setAutoPending(true);

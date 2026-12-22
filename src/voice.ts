@@ -32,28 +32,51 @@ export function onSpeaking(cb: (on: boolean) => void) {
 
 export function stopVoice() {
   token++;
+  window.clearTimeout(watchdog);
   current?.pause();
   current = null;
   try { window.speechSynthesis?.cancel(); } catch { /* none */ }
   setSpeaking(false);
 }
 
+// Safety net: if a voice never reports its end (some phones and browsers drop the event),
+// still tell the class the teacher has finished, so the mic opens and the class never gets stuck.
+let watchdog: number | undefined;
+function armWatchdog(ms: number, mine: number) {
+  window.clearTimeout(watchdog);
+  watchdog = window.setTimeout(() => { if (mine === token) voiceEnded(); }, ms);
+}
+/** Nothing will be spoken this turn: let the class move on to listening. */
+export function noVoice() {
+  const mine = token;
+  window.setTimeout(() => { if (mine === token) voiceEnded(); }, 300);
+}
+
 function phoneVoice(text: string, lang: string, mine: number) {
   try {
     const synth = window.speechSynthesis;
-    if (!synth) return;
+    if (!synth) { voiceEnded(); return; }
     synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.95;
+    // Chrome cuts off long utterances after ~15 seconds and then never says "end": speak sentence by sentence.
+    const parts = text.split(/(?<=[.!?।])\s+/).map((p) => p.trim()).filter(Boolean);
     const v = synth.getVoices().find((x) => x.lang.toLowerCase().startsWith(lang.slice(0, 2)));
-    if (v) u.voice = v;
-    u.onstart = () => setSpeaking(true);
-    u.onend = () => { if (mine === token) voiceEnded(); };
-    u.onerror = () => setSpeaking(false);
-    synth.speak(u);
+    const next = (k: number) => {
+      if (mine !== token) return;
+      if (k >= parts.length) { window.clearTimeout(watchdog); voiceEnded(); return; }
+      const u = new SpeechSynthesisUtterance(parts[k]);
+      u.lang = lang;
+      u.rate = 0.95;
+      if (v) u.voice = v;
+      u.onstart = () => setSpeaking(true);
+      u.onend = () => next(k + 1);
+      u.onerror = () => next(k + 1);
+      armWatchdog(parts[k].length * 110 + 4000, mine);
+      synth.speak(u);
+    };
+    if (!parts.length) { voiceEnded(); return; }
+    next(0);
   } catch {
-    /* no voice on this device */
+    voiceEnded();
   }
 }
 
@@ -67,8 +90,12 @@ export async function sayText(text: string, lang: 'hi-IN' | 'en-IN'): Promise<'c
       if (mine !== token) return 'cloud';
       const audio = new Audio(`data:audio/mpeg;base64,${data.audio}`);
       current = audio;
-      audio.onended = () => { if (mine === token) voiceEnded(); };
+      audio.onended = () => { window.clearTimeout(watchdog); if (mine === token) voiceEnded(); };
+      audio.onerror = () => { window.clearTimeout(watchdog); if (mine === token) voiceEnded(); };
       audio.onpause = () => setSpeaking(false);
+      // If the phone interrupts the audio and never says "ended", finish a little after its length.
+      audio.onloadedmetadata = () => { if (Number.isFinite(audio.duration)) armWatchdog(audio.duration * 1000 + 2500, mine); };
+      armWatchdog(text.length * 110 + 6000, mine);
       setSpeaking(true);
       await audio.play();
       return 'cloud';
