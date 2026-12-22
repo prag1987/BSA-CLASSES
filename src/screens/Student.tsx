@@ -37,7 +37,7 @@ export function Who() {
         <h1 style={{ fontSize: 26 }}>Who’s learning <span style={{ color: '#FF8A57' }}>now?</span></h1>
         <p className="muted" style={{ fontSize: 15 }}>Tap your picture to start. One child at a time on this device.</p>
       </div>
-      <div className="grid2">
+      <div className="grid2 who-grid">
         {state.children.map((c) => {
           const on = c.id === active?.id;
           return (
@@ -82,9 +82,9 @@ export function StudentHome() {
     { name: '20 Classes', color: '#7FA8FF', got: days.size >= 20, how: `20 din class karo (${Math.min(days.size, 20)}/20)` },
   ];
   return (
-    <div className="screen green" style={{ gap: 18 }}>
+    <div className="screen green home" style={{ gap: 18 }}>
       <Doodles opacity={0.1} />
-      <div className="row">
+      <div className="row span-all">
         <Avatar name={child.name} color={child.color} size={52} />
         <div className="grow col" style={{ gap: 2 }}>
           <span className="display" style={{ fontSize: 20, fontWeight: 800 }}>Hi {child.name}!</span>
@@ -93,7 +93,7 @@ export function StudentHome() {
         <a className="icon-btn" href="#/who" aria-label="Switch child"><Icon name="switch" /></a>
       </div>
       {state.mode==='cloud' && <HomeworkLink key={child.id} id={child.id}/>}
-      <a href="#/classroom" style={{ background: 'var(--orange)', borderRadius: 26, padding: 20, display: 'flex', alignItems: 'center', gap: 16, textDecoration: 'none', color: 'var(--ink)', boxShadow: '0 6px 0 var(--orange-deep)', position: 'relative', overflow: 'hidden' }}>
+      <a href="#/classroom" className="home-main" style={{ background: 'var(--orange)', borderRadius: 26, padding: 20, display: 'flex', alignItems: 'center', gap: 16, textDecoration: 'none', color: 'var(--ink)', boxShadow: '0 6px 0 var(--orange-deep)', position: 'relative', overflow: 'hidden' }}>
         <span aria-hidden="true" style={{ position: 'absolute', width: 160, height: 160, borderRadius: '50%', background: 'var(--orange-soft)', right: -40, top: -50 }} />
         <span className="col grow" style={{ gap: 6, position: 'relative' }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#3A1A0A' }}>Your tuition · {formatTime(timing.mins)} · {timing.len} min</span>
@@ -102,7 +102,7 @@ export function StudentHome() {
         </span>
         <span style={{ width: 68, height: 68, borderRadius: '50%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', position: 'relative', animation: 'pulse 1.6s ease-out infinite' }}><Icon name="play" size={30} color="#fff" /></span>
       </a>
-      <div className="card col" style={{ gap: 10, padding: '12px 14px' }}>
+      <div className="card col home-side" style={{ gap: 10, padding: '12px 14px' }}>
         <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ fontSize: 15 }}>My badges</h2><span className="small muted">{badges.filter((b) => b.got).length} earned</span></div>
         <div style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
           {badges.map((b) => (
@@ -116,7 +116,7 @@ export function StudentHome() {
       </div>
       <TodayStrip childId={child.id} doneToday={doneToday} />
       {toast.node}
-      <div className="grid2 spacer" style={{ gap: 10 }}>
+      <div className="grid2 spacer home-main" style={{ gap: 10 }}>
         <a href="#/tests" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Weekly test</span><span className="small" style={{ color: 'var(--peach)' }}>One subject a day</span></a>
         <a href="#/exam" className="card col" style={{ gap: 2, textDecoration: 'none', padding: '12px 14px' }}><span style={{ fontSize: 14, fontWeight: 700 }}>Exam prep</span><span className="small" style={{ color: 'var(--peach)' }}>Revise · mock · mistakes</span></a>
       </div>
@@ -135,7 +135,7 @@ function TodayStrip({ childId, doneToday }: { childId: string; doneToday: boolea
     </span>
   );
   return (
-    <div className="card col" style={{ gap: 8, padding: '12px 14px' }}>
+    <div className="card col home-side" style={{ gap: 8, padding: '12px 14px' }}>
       <h2 style={{ fontSize: 15 }}>Aaj</h2>
       {item(doneToday, doneToday ? 'Class ho gayi' : 'Class abhi baaki hai')}
       {item(pending === 0, pending ? `${pending} homework baaki · Check copy dabao` : 'Koi homework baaki nahi')}
@@ -151,7 +151,7 @@ function HomeTiles({ childId }: { childId: string }) {
     { to: 'books', label: 'My books', sub: 'Chapters dekho', icon: 'book' as const, bg: 'var(--peach)', fg: 'var(--ink)', sh: '#c9733f', badge: 0 },
   ];
   return (
-    <div className="grid2" style={{ gap: 10 }}>
+    <div className="grid2 home-main" style={{ gap: 10 }}>
       {tiles.map((t) => (
         <a key={t.label} href={`#/${t.to}`} aria-label={`${t.label}${t.badge ? `, ${t.badge} homework pending` : ''}`}
           style={{ position: 'relative', minHeight: 104, borderRadius: 20, background: t.bg, color: t.fg, textDecoration: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, boxShadow: `0 5px 0 ${t.sh}`, padding: '10px 8px', textAlign: 'center' }}>

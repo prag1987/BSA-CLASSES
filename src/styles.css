@@ -176,22 +176,52 @@ p { margin: 0; }
   .ai-left > :first-child { min-height: 320px; }
 }
 
-/* ── Tablet and laptop: the background fills the screen and the content gets wider ── */
+/* ── Tablet and laptop ──
+   Single-column screens keep a readable width (760px) on a full-width background.
+   Screens with many cards re-flow into columns instead of stretching. */
 @media (min-width: 720px) {
-  .screen { max-width: none; padding-left: max(28px, calc(50% - 440px)) !important; padding-right: max(28px, calc(50% - 440px)) !important; gap: 16px; }
+  .screen { max-width: none; padding-left: max(28px, calc(50% - 380px)) !important; padding-right: max(28px, calc(50% - 380px)) !important; gap: 16px; }
+  .screen.dash, .screen.home, .screen[data-wide] { padding-left: max(28px, calc(50% - 470px)) !important; padding-right: max(28px, calc(50% - 470px)) !important; }
   .screen.narrow { padding-left: max(28px, calc(50% - 270px)) !important; padding-right: max(28px, calc(50% - 270px)) !important; }
   .screen.flush.narrow { padding-left: 0 !important; padding-right: 0 !important; max-width: 600px; }
   .screen.ai-wide { max-width: none; }
   h1 { font-size: 26px; }
-  .grid2 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  .tile-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-  .screen > .btn, .screen > a.btn { width: 100%; max-width: 520px; align-self: center; }
+  .tile-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .who-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 210px)) !important; gap: 16px; }
+  .who-grid > button { height: 170px !important; }
+  .screen > .btn, .screen > a.btn { width: 100%; max-width: 460px; align-self: center; }
   .modal { max-width: 560px; border-radius: 28px; margin-bottom: 24px; }
+  /* Parent Zone: cards in two columns; header, tabs and child chips across the top */
+  .screen.dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-items: start; column-gap: 18px; }
+  .screen.dash > .span-all, .screen.dash > .chips, .screen.dash > .spacer, .screen.dash > [role="alert"], .screen.dash > .doodles { grid-column: 1 / -1; }
 }
-@media (min-width: 1000px) {
-  .screen { padding-left: max(32px, calc(50% - 570px)) !important; padding-right: max(32px, calc(50% - 570px)) !important; }
-  /* Parent Zone pages: cards in two columns; header, tabs and child chips across the top */
-  .screen.dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-items: start; column-gap: 20px; }
-  .screen.dash > .span-all, .screen.dash > .chips, .screen.dash > .spacer, .screen.dash > [role="alert"], .screen.dash > .toast { grid-column: 1 / -1; }
-  .screen.dash > .doodles { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  /* Student home: big "Start class" and work on the left, badges, today and tiles on the right */
+  .screen.home { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-auto-flow: row dense; align-content: start; align-items: start; column-gap: 24px; }
+  .screen.home > .span-all, .screen.home > .doodles { grid-column: 1 / -1; }
+  .screen.home > .home-main { grid-column: 1; }
+  .screen.home > .home-side { grid-column: 2; }
+  .screen.home > .spacer { margin-top: 0; }
+}
+@media (min-width: 1200px) {
+  .screen.dash, .screen.home, .screen[data-wide] { padding-left: max(32px, calc(50% - 560px)) !important; padding-right: max(32px, calc(50% - 560px)) !important; }
+}
+/* Laptop / desktop class: the board is as big as the screen allows */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .screen.ai-wide .ai-split { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); }
+  .screen.ai-wide .ai-left > :first-child { min-height: calc(100dvh - 230px); padding: 32px 28px !important; gap: 22px !important; }
+  .screen.ai-wide .board-title { font-size: 46px !important; }
+  .screen.ai-wide .board-line { font-size: 40px !important; }
+  .screen.ai-wide .class-bar { max-width: 720px; width: 100%; align-self: center; }
+}
+/* Phone turned sideways in class: board on the left, talk and buttons on the right */
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen.ai-wide { padding: 10px 16px !important; gap: 8px !important; }
+  .ai-split { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .ai-left, .ai-right { display: flex; flex-direction: column; gap: 8px; }
+  .ai-right { max-height: calc(100dvh - 150px); overflow-y: auto; }
+  .ai-left > :first-child { min-height: calc(100dvh - 140px); }
+  .board-title { font-size: 30px !important; }
+  .board-line { font-size: 28px !important; }
+  .class-bar { padding: 4px 14px !important; }
 }

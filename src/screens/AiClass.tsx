@@ -11,7 +11,7 @@ import { BriefProgress } from './BriefProgress';
 import { BookPage } from './BookPage';
 import { BookList } from './BookList';
 
-type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
+type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; continuous?: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 const SpeechRec = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
@@ -53,7 +53,7 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
     </div>
   );
   if (saved && !plan) return (
-    <div className="screen green" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14 }}>
+    <div className="screen green narrow" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14 }}>
       <div className="card chalk col" style={{ gap: 10, padding: 18 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--orange-deep)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Adhoori class</span>
         <span className="display" style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.25 }}>{saved.label}</span>
@@ -146,7 +146,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [autoPending, setAutoPending] = useState(false);
   const [draft, setDraft] = useState('');
   const [heard, setHeard] = useState('');
-  // A spoken answer waits 1 second before it is sent, so a child who fumbles ("5… nahi, 15") can add to it or fix it.
+  // A spoken answer waits 1.5 seconds before it is sent, so a child who fumbles ("5… nahi, 15") can add to it or fix it.
   const [pending, setPending] = useState('');
   const pendingTimer = useRef<number | undefined>(undefined);
   const [paused, setPaused] = useState(false);
@@ -160,9 +160,12 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [more, setMore] = useState(false);
   const [booksPin, setBooksPin] = useState(false);
   // Notebook work: questions to solve in the copy, a countdown, then a photo of the copy is checked.
-  const [work, setWork] = useState<{ questions: string[]; left: number; extra: number; checking: boolean } | null>(null);
+  const [work, setWork] = useState<{ questions: string[]; left: number; extra: number; checking: boolean; dictation?: boolean } | null>(null);
   const copyInput = useRef<HTMLInputElement | null>(null);
   const workRef = useRef(false);
+  // Read aloud: the child reads the lines; what the mic hears goes back to Ma'am to correct.
+  const [reading, setReading] = useState<{ text: string; heard: string; on: boolean } | null>(null);
+  const readRec = useRef<Rec | null>(null);
   useEffect(() => { workRef.current = !!work; }, [work]);
   const timeUp = work?.left === 0;
   useEffect(() => { if (timeUp) sayText(hindi ? 'Time ho gaya! Jitna hua, copy ki photo bhejo.' : 'Time is up! Send a photo of what you have done.', voiceLang); }, [timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -210,6 +213,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       if (!t.revision) throw new Error('Update teaching backend first');
       revision.current = t.revision;
       if (t.notebook?.questions.length) setWork({ questions: t.notebook.questions, left: t.notebook.minutes * 60, extra: 0, checking: false });
+      else if (t.dictation?.length) setWork({ questions: t.dictation, left: Math.max(3, t.dictation.length) * 60, extra: 0, checking: false, dictation: true });
+      setReading(t.readAloud ? { text: t.readAloud, heard: '', on: false } : null);
       if (switchTo) { setLabel(switchTo.label); setCur({ bookId: switchTo.bookId, chapterId: switchTo.chapterId ?? '' }); }
       setTurn(t);
       if (t.stars) setStars((n) => n + (t.stars ?? 0));
@@ -237,12 +242,40 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
   if (!child) { go('who'); return null; }
 
+  const startReading = () => {
+    if (!SpeechRec || !reading) { setTyping(true); return; }
+    stopVoice(); window.clearTimeout(autoListenTimer.current); setAutoPending(false);
+    const r = new SpeechRec();
+    r.lang = /hindi|हिंदी|हिन्दी/i.test(label) || /[\u0900-\u097F]/.test(reading.text) ? 'hi-IN' : 'en-IN';
+    r.continuous = true; r.interimResults = true;
+    let finalText = '';
+    r.onresult = (e) => {
+      let interim = '';
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        const t = e.results[k][0]?.transcript ?? '';
+        if (e.results[k].isFinal) finalText += ' ' + t; else interim += ' ' + t;
+      }
+      setReading((x) => (x ? { ...x, heard: (finalText + interim).trim() } : x));
+    };
+    r.onend = () => setReading((x) => (x ? { ...x, on: false } : x));
+    r.onerror = () => setReading((x) => (x ? { ...x, on: false } : x));
+    readRec.current = r;
+    try { r.start(); setReading({ ...reading, heard: '', on: true }); window.setTimeout(() => { try { r.stop(); } catch { /* stopped */ } }, 45000); }
+    catch { setMicMessage('Mic shuru nahi hua. Phir try karo.'); }
+  };
+  const finishReading = () => {
+    try { readRec.current?.stop(); } catch { /* stopped */ }
+    const heardText = reading?.heard.trim();
+    setReading(null);
+    void step('reply', heardText ? `(Read aloud: "${heardText}")` : '(Read aloud: mic ne kuch nahi suna)');
+  };
+
   const sendPending = (text: string) => { window.clearTimeout(pendingTimer.current); setPending(''); if (text.trim()) void step('reply', text.trim()); };
   const queueAnswer = (text: string) => {
     window.clearTimeout(pendingTimer.current);
     setPending((prev) => {
       const all = prev ? `${prev} … ${text}` : text;
-      pendingTimer.current = window.setTimeout(() => sendPending(all), 1000);
+      pendingTimer.current = window.setTimeout(() => sendPending(all), 1500);
       return all;
     });
   };
@@ -298,7 +331,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       autoListenTimer.current = window.setTimeout(() => {
         setAutoPending(false);
         if (active.current && !closing.current) listen();
-      }, 2000);
+      }, 1000);
     });
     return () => { unsubscribe(); window.clearTimeout(autoListenTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -310,7 +343,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     setWork({ ...work, checking: true });
     try {
       const img = await photoToBase64(file, 1600);
-      const r = await checkCopy({ childId: child.id, images: [img], questions: qs });
+      const r = await checkCopy({ childId: child.id, images: [img], questions: work.dictation ? qs.map((w) => `Dictation: write "${w}" (check the spelling)`) : qs });
       const wrong = r.items.filter((i) => !i.correct && !i.uncertain);
       const unsure = r.items.filter((i) => i.uncertain).length;
       const msg = !r.readable
@@ -386,10 +419,10 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           <span className="serif" style={{ fontSize: 22, opacity: 0.85 }}>{busy ? (plan.chapterId ? "Priya Ma'am book check kar rahi hain…" : "Priya Ma'am aa rahi hain…") : 'Namaste!'}</span>
         ) : (
           <>
-            <span className="serif" style={{ fontSize: 26 }}>{turn.board.title}</span>
+            <span className="serif board-title" style={{ fontSize: 26 }}>{turn.board.title}</span>
             {!!turn.showPage && cur.bookId && cur.chapterId
               ? <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />
-              : turn.board.lines.slice(0, 2).map((l, i) => <span key={i} style={{ fontSize: 22, fontWeight: 700, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
+              : turn.board.lines.slice(0, 2).map((l, i) => <span key={i} className="board-line" style={{ fontSize: 22, fontWeight: 700, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
           </>
         )}
       </div>
@@ -424,19 +457,40 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
         </div>
       )}
 
+      {!work && reading && (
+        <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: 'var(--chalk)', color: 'var(--green)' }}>
+          <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📖 Zor se padho</span>
+          <p style={{ margin: 0, fontSize: 22, fontWeight: 700, lineHeight: 1.5 }}>{reading.text}</p>
+          {reading.heard && <span style={{ fontSize: 14, color: '#3D5C4F' }}>Suna: {reading.heard}</span>}
+          {!reading.on
+            ? <button className="btn primary" style={{ height: 56, fontSize: 17 }} disabled={busy} onClick={startReading}>🎤 {reading.heard ? 'Phir se padho' : 'Padhna shuru karo'}</button>
+            : <span className="row" style={{ gap: 8, fontSize: 15, fontWeight: 700, color: 'var(--orange-deep)' }}>🎙 Sun rahi hoon… padhte raho</span>}
+          {(reading.on || reading.heard) && <button className="btn chalk" style={{ height: 48, fontSize: 15, boxShadow: 'inset 0 0 0 2px #a9b8ae' }} disabled={busy} onClick={finishReading}>✓ Ho gaya</button>}
+        </div>
+      )}
+      {!work && !reading && turn?.askDiary && !busy && (
+        <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: '#FFF4D6', color: '#3A2A08' }}>
+          <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📔 School diary dikhao</span>
+          <span style={{ fontSize: 14 }}>Aaj school se homework mila? Diary ya copy ki photo bhejo.</span>
+          <button className="btn primary" style={{ height: 52, fontSize: 16 }} onClick={() => cameraInput.current?.click()}>📷 Diary ki photo bhejo</button>
+          <button className="btn chalk" style={{ height: 46, fontSize: 15, boxShadow: 'inset 0 0 0 2px #d8c48a' }} onClick={() => void step('reply', "Ma'am, aaj school se koi homework nahi mila")}>Aaj koi homework nahi</button>
+        </div>
+      )}
       {work && (() => {
         const mm = Math.floor(work.left / 60), ss = work.left % 60;
         const over = work.left === 0;
         return (
           <div className="col" style={{ gap: 10, padding: 16, borderRadius: 20, background: 'var(--chalk)', color: 'var(--green)' }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>📒 Copy work</span>
+              <span className="display" style={{ fontSize: 18, fontWeight: 900 }}>{work.dictation ? '✍️ Dictation' : '📒 Copy work'}</span>
               <span className="display" aria-live="polite" style={{ fontSize: 26, fontWeight: 900, color: over ? '#C9302C' : work.left <= 60 ? 'var(--orange-deep)' : 'var(--green)' }}>{over ? 'Time!' : `${mm}:${String(ss).padStart(2, '0')}`}</span>
             </div>
             <ol style={{ margin: 0, paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {work.questions.map((q, i) => <li key={i} style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{q}</li>)}
+              {work.questions.map((q, i) => work.dictation
+                ? <li key={i} style={{ fontSize: 17, fontWeight: 700 }}><button onClick={() => sayText(q, /[\u0900-\u097F]/.test(q) ? 'hi-IN' : 'en-IN')} style={{ height: 44, padding: '0 16px', borderRadius: 12, border: 0, background: '#E7EADF', color: 'var(--green)', fontSize: 16, fontWeight: 800 }}>🔊 Word {i + 1} suno</button></li>
+                : <li key={i} style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{q}</li>)}
             </ol>
-            <span style={{ fontSize: 13, color: '#3D5C4F' }}>{over ? 'Time khatam! Jitna hua utna photo bhejo.' : 'Copy mein likho. Ho jaaye to photo bhejo.'}</span>
+            <span style={{ fontSize: 13, color: '#3D5C4F' }}>{over ? 'Time khatam! Jitna hua utna photo bhejo.' : work.dictation ? 'Har word suno aur copy mein likho. Phir photo bhejo.' : 'Copy mein likho. Ho jaaye to photo bhejo.'}</span>
             <button className="btn primary" style={{ height: 56, fontSize: 17 }} disabled={work.checking || busy} onClick={() => copyInput.current?.click()}>
               {work.checking ? "Ma'am copy check kar rahi hain…" : '📷 Copy ki photo bhejo'}
             </button>
@@ -466,7 +520,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           📚 Books add karo <span style={{ fontSize: 13, fontWeight: 600 }}>(Papa / Mummy)</span>
         </button>
       )}
-      {!work && !turn?.diary?.length && turn && turn.options.length > 0 && (
+      {!work && !reading && !turn?.diary?.length && turn && turn.options.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {turn.options.map((o) => (
             <button key={o} className="btn chalk" disabled={busy} style={{ width: 'auto', minWidth: 72, height: 54, padding: '0 20px', fontFamily: 'var(--font)', fontSize: 20, fontWeight: 800 }} onClick={() => step('reply', o)}>{o}</button>
@@ -484,7 +538,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       )}
 
       </div></div>
-      <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
+      <div className="spacer class-bar" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
         <button onClick={() => (work ? copyInput.current?.click() : cameraInput.current?.click())} disabled={busy || !!work?.checking} style={barBtn} aria-label="Copy ya book ki photo Ma'am ko bhejo"><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Photo</button>
         <span className="col" style={{ alignItems: 'center', gap: 6 }}>
           <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy || paused}
