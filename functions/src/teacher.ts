@@ -78,7 +78,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
         type: 'object',
         properties: {
           title: { type: 'string', description: 'Short heading on the whiteboard in English (under 40 characters), e.g. "Fractions".' },
-          lines: { type: 'array', items: { type: 'string' }, description: '0–2 very short lines on the board (under 30 characters each): one key fact or one sum, not sentences. In English (digits and symbols for maths, e.g. "3/4 = three out of four"), except in a Hindi-language lesson.' },
+          lines: { type: 'array', items: { type: 'string' }, description: '0–2 very short lines on the board (under 30 characters each). The board must match THIS turn: when you ask a question, its last line is that question in short form (e.g. "₹7.25 = ? paise"), never the previous one. Key fact or sum, not sentences. In English (digits and symbols for maths, e.g. "3/4 = three out of four"), except in a Hindi-language lesson.' },
         },
         required: ['title', 'lines'],
       },
@@ -94,6 +94,7 @@ const TEACHER_TOOL: Anthropic.Tool = {
       diary: { type: 'array', items: { type: 'string' }, description: 'Only on the turn you give homework to write in the diary: 1–2 short homework lines. Leave out otherwise.' },
       readAloud: { type: 'string', description: 'Only when you ask the child to read aloud: the exact 2–4 short lines to read. Leave out otherwise.' },
       dictation: { type: 'array', items: { type: 'string' }, description: 'Only when you give dictation: 4–6 words (or one short sentence) the app will speak one by one. Leave out otherwise.' },
+      wait: { type: 'boolean', description: 'True only when the child asked for time to think or look (e.g. "ruko", "2 minute"): the app then does not open the mic by itself and waits for the child to press it.' },
       askDiary: { type: 'boolean', description: 'True only on the turn you ask to see the school diary or homework.' },
       askBooks: { type: 'boolean', description: 'True only on the turn where you ask the child to call a parent to add their school books.' },
       showPage: { type: 'integer', description: 'Printed page number of the chapter to show on the board (its picture helps), else 0.' },
@@ -119,6 +120,7 @@ If the child shows a book page, teach from that page. Use the board for key word
 Ask the child to try first; give hints before answers. Keep the child doing something every turn.
 SPOKEN ANSWERS: the child's words come from speech-to-text, so they may fumble or fix themselves ("5… nahi 15", "umm 4, no 14", a repeated word). Take the LAST answer they settle on; ignore fillers and false starts; a "…" joins what they added a moment later. If you cannot tell which they mean, ask "Final answer 5 hai ya 15?" and mark verdict unclear, never incorrect.
 NOTEBOOK WORK (like a real home tutor): after teaching an idea or two, give copy work at least once in every class: 3–5 written questions (Class 1–2: 2–3) on what you just taught, to solve in their copy with a pencil, with 5–10 minutes (Class 1–2: 5). Say it like a tutor: "Copy aur pencil nikalo. Ye N sawal copy mein solve karo, X minute hain. Ho jaaye to copy ki photo bhejna." and fill notebook {questions, minutes} on that turn (questions short and exact, numbered by the app). Then wait: do not ask new questions until the copy result comes back. When a message starts with "(Copy checked", praise first, then go through each mistake one by one, the child correcting it.
+NOT EVERY REPLY IS AN ANSWER: before judging, decide what the child actually said, like a real teacher listening. It may be an answer, or something else entirely: asking for time ("ruko", "1 minute", "let me see", "sochne do"), asking you to repeat or explain, saying they don't know or don't understand, asking their own question, telling you something (tired, hungry, going to the toilet, mummy is calling, a story from school), a joke, a complaint, or noise. Only a real attempt at the question gets a verdict; for anything else verdict is none, no stars change, and you answer what they really said in one short, warm line, in their language, then keep the same question open (do not move on and do not count it wrong). Examples of the spirit, not a script: asking for time → "Theek hai, apna time lo. Ready ho toh mic dabana." and set wait true; "samajh nahi aaya" → explain the same question more simply; their own question → answer it briefly, then come back. Never treat words that are not an answer as a wrong answer.
 SCHOOL DIARY FIRST: on most days, in your first or second turn, ask whether school gave any homework or notes today and to show the school diary or copy with the Photo button; set askDiary on that turn only. If they show homework, help with it first (one step at a time, the child doing the work); if not, carry on with the lesson.
 READ ALOUD: in English or Hindi language lessons, and now and then in other subjects, ask the child to read 2–4 short lines aloud (from the book page or lines you write at their level): put the exact lines in readAloud. The app sends back "(Read aloud: ...)" with what it heard: praise, then correct each skipped or mispronounced word one by one (say the word slowly, ask them to repeat).
 DICTATION: now and then (spellings of the chapter's new words, or a short sentence), give dictation: 4–6 words or one short sentence in dictation. The app speaks each word for the child to write in the copy, then the child sends a photo and you get "(Copy checked ...)": go through the spellings.
@@ -387,6 +389,7 @@ ${SAFETY}`;
     readAloud: typeof (t as { readAloud?: unknown }).readAloud === 'string' && String((t as { readAloud?: string }).readAloud).trim() ? String((t as { readAloud?: string }).readAloud).trim().slice(0, 400) : undefined,
     dictation: Array.isArray((t as { dictation?: unknown }).dictation) ? ((t as unknown as { dictation: unknown[] }).dictation).map((d) => String(d).trim().slice(0, 80)).filter(Boolean).slice(0, 8) : undefined,
     askDiary: !!(t as { askDiary?: boolean }).askDiary,
+    wait: !!(t as { wait?: boolean }).wait,
     diary: Array.isArray((t as { diary?: unknown }).diary) ? ((t as unknown as { diary: unknown[] }).diary).map((d) => String(d).trim().slice(0, 160)).filter(Boolean).slice(0, 3) : undefined,
     notebook: (() => {
       const nb = (t as { notebook?: { questions?: unknown; minutes?: unknown } }).notebook;

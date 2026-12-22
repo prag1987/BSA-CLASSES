@@ -226,6 +226,7 @@ p { margin: 0; }
   .screen.ai-wide .class-bar { grid-column: 2; grid-row: 3; margin-top: 0 !important; }
   .screen.ai-wide .board-title { font-size: clamp(40px, 4vw, 64px) !important; }
   .screen.ai-wide .board-line { font-size: clamp(34px, 3.4vw, 56px) !important; }
+  .screen.ai-wide .board-ask { font-size: clamp(22px, 2vw, 32px) !important; }
   .screen.ai-wide .ai-left img { max-height: calc(100dvh - 280px) !important; }
 }
 /* Phone turned sideways in class: board on the left, talk and buttons on the right */

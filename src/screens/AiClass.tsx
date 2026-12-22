@@ -171,6 +171,17 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   // A spoken answer waits 1.5 seconds before it is sent, so a child who fumbles ("5… nahi, 15") can add to it or fix it.
   const [pending, setPending] = useState('');
   const pendingTimer = useRef<number | undefined>(undefined);
+  // The question being asked right now. If the board still shows an older sum (its numbers differ), put this question on the board too.
+  const askNow = (() => {
+    if (!turn || turn.showPage) return '';
+    const qs = (turn.text ?? '').split(/(?<=[.!?])\s+/).map((q) => q.trim()).filter((q) => q.endsWith('?'));
+    const q = (qs[qs.length - 1] ?? '').replace(/^(ab|aur|achha|accha|now|ok|okay|so)[,\s]+/i, '').trim();
+    if (!q) return '';
+    const nums = q.match(/\d+(?:\.\d+)?/g) ?? [];
+    const onBoard = turn.board.lines.join(' ');
+    if (!nums.length) return /\?/.test(onBoard) ? '' : q.length <= 70 ? q : '';
+    return nums.every((n) => onBoard.includes(n)) ? '' : q;
+  })();
   const [paused, setPaused] = useState(false);
   const [secs, setSecs] = useState(saved?.seconds ?? 0);
   const [saving, setSaving] = useState(false);
@@ -185,6 +196,8 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
   const [work, setWork] = useState<{ questions: string[]; left: number; extra: number; checking: boolean; dictation?: boolean } | null>(null);
   const copyInput = useRef<HTMLInputElement | null>(null);
   const workRef = useRef(false);
+  const turnRef = useRef<TeacherTurn | null>(null);
+  turnRef.current = turn;
   // Read aloud: the child reads the lines; what the mic hears goes back to Ma'am to correct.
   const [reading, setReading] = useState<{ text: string; heard: string; on: boolean } | null>(null);
   const readRec = useRef<Rec | null>(null);
@@ -292,16 +305,6 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     void step('reply', heardText ? `(Read aloud: "${heardText}")` : '(Read aloud: mic ne kuch nahi suna)');
   };
 
-  const sendPending = (text: string) => { window.clearTimeout(pendingTimer.current); setPending(''); if (text.trim()) void step('reply', text.trim()); };
-  const queueAnswer = (text: string) => {
-    window.clearTimeout(pendingTimer.current);
-    setPending((prev) => {
-      const all = prev ? `${prev} … ${text}` : text;
-      pendingTimer.current = window.setTimeout(() => sendPending(all), 1500);
-      return all;
-    });
-  };
-  const holdPending = () => window.clearTimeout(pendingTimer.current);
 
   const listen = () => {
     window.clearTimeout(autoListenTimer.current);
@@ -317,43 +320,80 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
     // English-medium child: listen in Indian English (Hindi words come out in Roman letters, which the teacher understands).
     // Hindi-medium child, or a Hindi lesson: listen in Hindi.
     r.lang = /hindi/i.test(child?.medium ?? '') || /hindi|हिंदी|हिन्दी/i.test(label) ? 'hi-IN' : 'en-IN';
-    r.interimResults = false;
-    let got = false;
+    // One mic session = one answer. The mic waits up to 30 seconds for the child to start; once they
+    // speak, it waits 1.5 seconds of quiet (so "5… nahi 15" stays one answer), then sends.
+    r.continuous = true;
+    r.interimResults = true;
+    let heardText = '';
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(pendingTimer.current);
+      window.clearTimeout(listenTimer.current);
+      try { r.stop(); } catch { /* stopped */ }
+      setListening(false);
+      const text = heardText.trim();
+      setPending('');
+      if (text) void step('reply', text);
+      else setMicMessage((m) => m || 'Kuch sunai nahi diya. Mic dabakar phir bolo, ya Type karo.');
+    };
     r.onresult = (e) => {
       setMicMessage('');
-      const text = Array.from(e.results).map((x) => x[0]?.transcript ?? '').join(' ').trim();
-      if (text) { got = true; setMicMessage(''); queueAnswer(text); }
-    };
-    const done = () => { window.clearTimeout(listenTimer.current); setListening(false); };
-    r.onend = () => {
-      done();
-      if (!got) {
-        // Nothing new said after "Aur bolo": send what was already heard.
-        setPending((p) => { if (p) { pendingTimer.current = window.setTimeout(() => sendPending(p), 1200); } return p; });
-        setMicMessage((m) => m || 'Kuch sunai nahi diya. Mic dabakar phir bolo, ya Type karo.');
+      // Some browsers repeat the words they already sent: keep one clean line.
+      let finals = '';
+      let interim = '';
+      for (let k = 0; k < e.results.length; k++) {
+        const t = (e.results[k][0]?.transcript ?? '').trim();
+        if (!t) continue;
+        if (e.results[k].isFinal) {
+          if (t.toLowerCase().startsWith(finals.toLowerCase())) finals = t;
+          else if (!finals.toLowerCase().includes(t.toLowerCase())) finals = `${finals} ${t}`.trim();
+        } else interim = t;
       }
+      heardText = interim && !interim.toLowerCase().startsWith(finals.toLowerCase()) ? `${finals} ${interim}`.trim() : (interim || finals);
+      setPending(heardText);
+      window.clearTimeout(listenTimer.current);
+      window.clearTimeout(pendingTimer.current);
+      pendingTimer.current = window.setTimeout(finish, interim ? 2500 : 1500);
     };
+    r.onend = () => { if (!finished) finish(); };
     r.onerror = (e) => {
-      done();
       const code = e?.error ?? '';
-      if (code === 'not-allowed' || code === 'service-not-allowed') { setTyping(true); setMicMessage('Mic ki permission nahi mili. Phone ki browser settings mein Microphone "Allow" karo. Tab tak Type karke jawab do.'); }
-      else if (code === 'no-speech') setMicMessage('Kuch sunai nahi diya. Mic dabakar phir bolo.');
+      if (code === 'no-speech' && !finished && !heardText) {
+        // Chrome gives up after a few quiet seconds: keep listening until 30 seconds are up.
+        return;
+      }
+      finished = true;
+      window.clearTimeout(listenTimer.current); window.clearTimeout(pendingTimer.current);
+      setListening(false); setPending('');
+      if (code === 'not-allowed' || code === 'service-not-allowed') { setTyping(true); setMicMessage('Mic ki permission nahi mili. Browser settings mein Microphone "Allow" karo. Tab tak Type karke jawab do.'); }
       else if (code === 'network') { setTyping(true); setMicMessage('Voice ke liye internet chahiye. Type karke jawab do.'); }
       else if (code !== 'aborted') setMicMessage('Mic nahi chala. Mic dabakar phir try karo, ya Type karo.');
     };
     rec.current = r;
     setListening(true);
     setMicMessage('');
-    try { r.start(); } catch { done(); setMicMessage('Mic shuru nahi hua. Mic dabakar phir try karo.'); return; }
-    // Safety net: some phones never fire "end"; stop listening after 12 seconds.
+    setPending('');
+    const startedAt = Date.now();
+    const begin = () => { try { r.start(); } catch { /* already running */ } };
+    // When Chrome stops early on silence, start again until 30 seconds have passed without a word.
+    r.onend = () => {
+      if (finished) return;
+      if (!heardText && Date.now() - startedAt < 30000) { begin(); return; }
+      finish();
+    };
+    try { r.start(); } catch { setListening(false); setMicMessage('Mic shuru nahi hua. Mic dabakar phir try karo.'); return; }
     window.clearTimeout(listenTimer.current);
-    listenTimer.current = window.setTimeout(() => { try { r.stop(); } catch { /* already stopped */ } done(); }, 12000);
+    listenTimer.current = window.setTimeout(finish, 30000);
   };
 
   useEffect(() => {
     const unsubscribe = onVoiceEnded(() => {
       window.clearTimeout(autoListenTimer.current);
       if (paused || busy || saving || listening || typing || closing.current || workRef.current) return;
+      // The child asked for time ("ruko, 2 minute"): don't open the mic; they press it when ready.
+      if (turnRef.current?.wait) { setMicMessage('Apna time lo. Jab ready ho, mic dabakar bolo.'); return; }
       setAutoPending(true);
       autoListenTimer.current = window.setTimeout(() => {
         setAutoPending(false);
@@ -450,6 +490,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
             {!!turn.showPage && cur.bookId && cur.chapterId
               ? <BookPage bookId={cur.bookId} chapterId={cur.chapterId} page={turn.showPage} />
               : turn.board.lines.slice(0, 2).map((l, i) => <span key={i} className="board-line" style={{ fontSize: 22, fontWeight: 700, color: i === 0 ? 'var(--peach)' : 'var(--chalk)' }}>{l}</span>)}
+            {askNow && <span className="board-ask" style={{ marginTop: 6, padding: '6px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.08)', fontSize: 18, fontWeight: 700, color: 'var(--yellow, #FFD66B)' }}>❓ {askNow}</span>}
           </>
         )}
       </div>
@@ -462,13 +503,10 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
       )}
       {autoPending && <button className="btn chalk" style={{ height: 40, fontSize: 13, fontFamily: 'var(--font)' }} onClick={() => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); }}>Abhi mat suno</button>}
       {pending && !busy && (
-        <div className="col" style={{ alignSelf: 'flex-end', maxWidth: '90%', gap: 8, background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '10px 12px' }}>
+        <div className="row" style={{ alignSelf: 'flex-end', maxWidth: '90%', gap: 8, background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 8px 8px 14px' }}>
           <span style={{ fontSize: 17, fontWeight: 700 }}>{pending}</span>
-          <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-            <button className="btn chalk" style={{ width: 'auto', height: 40, padding: '0 12px', fontSize: 13 }} onClick={() => { holdPending(); setDraft(pending); setPending(''); setTyping(true); }}>✏️ Badlo</button>
-            <button className="btn chalk" style={{ width: 'auto', height: 40, padding: '0 12px', fontSize: 13 }} onClick={() => { holdPending(); listen(); }}>🎤 Aur bolo</button>
-            <button className="btn primary" style={{ width: 'auto', height: 40, padding: '0 14px', fontSize: 13 }} onClick={() => sendPending(pending)}>Bhejo ➤</button>
-          </div>
+          <button aria-label="Badlo" title="Badlo" onClick={() => { const t = pending; try { rec.current?.abort(); } catch { /* stopped */ } window.clearTimeout(pendingTimer.current); setListening(false); setPending(''); setDraft(t); setTyping(true); }}
+            style={{ flex: 'none', width: 36, height: 36, borderRadius: 10, border: 0, background: 'rgba(0,0,0,0.2)', color: 'var(--chalk)', fontSize: 15 }}>✏️</button>
         </div>
       )}
       {heard && <div style={{ alignSelf: 'flex-end', maxWidth: '85%', background: '#3B6E57', borderRadius: '18px 18px 4px 18px', padding: '8px 12px', fontSize: 14 }}>{heard}</div>}
