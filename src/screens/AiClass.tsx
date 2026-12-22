@@ -485,7 +485,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
 
       </div></div>
       <div className="spacer" style={{ background: '#0F2A1F', borderRadius: 24, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-        <button onClick={() => step('reply', 'Main atak gaya hoon, ek hint dijiye',undefined,true)} disabled={busy} style={barBtn}><span style={barIcon}><Icon name="bulb" color="var(--chalk)" stroke={2} /></span>Hint</button>
+        <button onClick={() => (work ? copyInput.current?.click() : cameraInput.current?.click())} disabled={busy || !!work?.checking} style={barBtn} aria-label="Copy ya book ki photo Ma'am ko bhejo"><span style={barIcon}><Icon name="camera" color="var(--chalk)" stroke={2} /></span>Photo</button>
         <span className="col" style={{ alignItems: 'center', gap: 6 }}>
           <button aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Talk to teacher'} onClick={listen} disabled={busy || paused}
             style={{ width: 80, height: 80, borderRadius: '50%', border: 0, background: listening ? 'var(--peach)' : 'var(--orange)', boxShadow: listening ? '0 0 0 8px rgba(255,180,138,0.35), 0 5px 0 var(--orange-deep)' : '0 5px 0 var(--orange-deep)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -30, animation: listening ? 'pulse 1.2s ease-out infinite' : undefined }}>
@@ -525,7 +525,7 @@ function AiClassRun({ onUnavailable, plan, saved }: { saved: SavedClass | null; 
           <div role="dialog" aria-modal="true" aria-label="More" style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setMore(false)}>
             <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--chalk)', borderRadius: '24px 24px 0 0', padding: '18px 16px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {item(paused ? '▶️' : '⏸️', paused ? 'Class phir shuru karo' : 'Class thodi der roko', () => { window.clearTimeout(autoListenTimer.current); setAutoPending(false); setPaused(!paused); stopVoice(); })}
-              {item('📷', 'Book ka page dikhao', () => cameraInput.current?.click(), busy)}
+              {item('💡', 'Hint chahiye', () => void step('reply', 'Main atak gaya hoon, ek hint dijiye', undefined, true), busy || !turn)}
               {item('⌨️', typing ? 'Type band karo' : 'Type karke jawab do', () => setTyping(!typing))}
               {item('🗣️', 'Hindi mein samjhao', () => void step('reply', 'Samajh nahi aaya, phir se Hindi mein aasaan karke samjhaiye', undefined, true), busy || !turn)}
               {canSwitch && item('📚', 'Book ya chapter badlo', () => setSwitching(true), busy || !turn)}
