@@ -1,6 +1,7 @@
 #!/bin/bash
 # BSA Career: download free reference documents (not the NCERT class 1-8 textbooks) into Cloud Shell ~/sources.
 # Internal reading only. Never commit or host these PDFs.
+# Skip finished parts with: ONLY=up bash ...   (groups: policy, up)
 # Run in Cloud Shell:  nohup bash ~/BSA-CLASSES/scripts/sources-download.sh > ~/sources/run.log 2>&1 &
 set -u
 ROOT="$HOME/sources"; mkdir -p "$ROOT"; IDX="$ROOT/index.csv"
@@ -48,9 +49,13 @@ get inclusive "NCERT DEGSN: Inclusiveness" - degsn_inclusiveness.pdf https://www
 get inclusive "Index for Inclusive Schools" - index_inclusive_schools.pdf https://www.ncert.nic.in/degsn/pdf/IndexforInclusiveSchools.pdf
 
 # 3. D.El.Ed study material (NIOS D.El.Ed, free, central govt) - stand-in for UP SCERT D.El.Ed books
+if [ "$(curl -s -o /dev/null -m 20 -w '%{http_code}' https://nios.ac.in/dled)" = "000" ]; then
+  echo "BLOCKED nios.ac.in (not reachable from Cloud Shell)"; echo "dled_nios,\"NIOS D.El.Ed blocks 501-510\",-,https://nios.ac.in/dled,,blocked" >> "$IDX"
+else
 for c in 501 502 503 504 505 506 507 508 509 510; do for b in 1 2 3 4; do
   get dled_nios "NIOS D.El.Ed course $c block $b" - "c${c}_block${b}.pdf" "https://nios.ac.in/media/documents/dled/Block${b}_${c}.pdf" "https://www.nios.ac.in/media/documents/dled/Block${b}_${c}.pdf"
 done; done
+fi
 get dled_nios "UP NCERT state curriculum note (DEE)" - dee_uttarpradesh.pdf https://ncert.nic.in/dee/pdf/UttarPardesh.pdf
 
 # 4. UP Basic Shiksha Parishad (SCERT UP) textbooks class 1-8 - archive.org mirror
