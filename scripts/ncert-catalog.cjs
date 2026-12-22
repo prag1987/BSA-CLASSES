@@ -35,7 +35,7 @@ function catalog() {
     }
   }
   const seen = new Set();
-  return books.filter((b) => b.cls >= 1 && b.cls <= 8 && b.medium !== 'Urdu' && !seen.has(b.code) && seen.add(b.code));
+  return books.filter((b) => b.cls >= 1 && b.cls <= 8 && (b.medium === 'English' || b.medium === 'Hindi') && !seen.has(b.code) && seen.add(b.code));
 }
 
 const safe = (s) => s.replace(/[^A-Za-z0-9\u0900-\u097F]+/g, '_').replace(/^_|_$/g, '') || 'Other';
