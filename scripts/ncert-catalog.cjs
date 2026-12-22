@@ -7,7 +7,7 @@
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs list            -> ~/ncert/catalog.json
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs download [k n]  -> ~/ncert/class-N/<subject>/<code>/*.pdf
 //   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs index           -> ~/ncert/ncert_chapters.json
-//   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs load bsa-career -> Firestore collection ncert_chapters
+//   node ~/BSA-CLASSES/scripts/ncert-catalog.cjs load bsa-career-dbda5 -> Firestore collection ncert_chapters
 // (ncert.nic.in serves an incomplete certificate chain, so curl -k is used for these public PDFs only.)
 const fs = require('fs');
 const path = require('path');
@@ -106,7 +106,7 @@ function chapterTitle(lines, no) {
     fs.writeFileSync(path.join(ROOT, 'ncert_chapters.json'), JSON.stringify(out, null, 0));
     console.log('INDEX DONE chapters', out.length);
   } else if (cmd === 'load') {
-    const project = process.argv[3] || 'bsa-career';
+    const project = process.argv[3] || 'bsa-career-dbda5';
     const admin = req('firebase-admin');
     admin.initializeApp({ projectId: project });
     const db = admin.firestore();
