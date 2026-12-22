@@ -1,7 +1,7 @@
 // The live AI class (cloud mode): the teaching engine runs the lesson turn by turn.
 // The first class for a child is an orientation class (the server decides from past lessons).
 import { useEffect, useRef, useState } from 'react';
-import { Icon, LoadError, PinModal, parentLock, useToast } from '../components';
+import { Icon, LoadError, LogoLoader, PinModal, parentLock, useToast } from '../components';
 import { go } from '../router';
 import { cloud, useActiveChild, useStore, todayISO, classesOn } from '../store';
 import { onSpeaking, onVoiceEnded, sayText, stopVoice } from '../voice';
@@ -52,20 +52,42 @@ function ChildClass({ onUnavailable }: { onUnavailable: (reason: string) => void
       <button className="btn chalk" onClick={() => go('home')}>Home</button>
     </div>
   );
-  if (saved && !plan) return (
-    <div className="screen green narrow" style={{ background: 'var(--green-deep)', justifyContent: 'center', gap: 14 }}>
-      <div className="card chalk col" style={{ gap: 10, padding: 18 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--orange-deep)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Adhoori class</span>
-        <span className="display" style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.25 }}>{saved.label}</span>
-        <span className="small" style={{ color: '#3D5C4F' }}>{child.name} · {Math.floor(saved.seconds / 60)} min ho chuke</span>
-        {(saved.turn.text || saved.turn.say) && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, padding: '10px 12px', borderRadius: 14, background: '#E7EADF' }}>Priya Ma'am: “{(saved.turn.text || saved.turn.say).slice(0, 180)}”</p>}
+  if (saved && !plan) {
+    const mins = Math.floor(saved.seconds / 60);
+    const goal = Math.max(mins, 30);
+    const last = (saved.turn.text || saved.turn.say || '').slice(0, 180);
+    return (
+      <div className="screen green" style={{ background: 'var(--green-deep)', justifyContent: 'center', alignItems: 'center' }}>
+        <div style={{ width: '100%', maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="row" style={{ gap: 12 }}>
+            <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--orange)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flex: 'none' }}>👩‍🏫</span>
+            <span className="col" style={{ gap: 2 }}>
+              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--peach)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Adhoori class</span>
+              <span className="display" style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>{saved.label}</span>
+            </span>
+          </div>
+          <div style={{ background: '#2B5F48', borderRadius: 18, boxShadow: '0 0 0 6px #8A5A33, 0 0 0 8px #6B4224', margin: '6px 4px', padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="serif" style={{ fontSize: 18, opacity: 0.85 }}>Priya Ma'am ne poochha tha…</span>
+            {last && <span style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.45 }}>“{last}”</span>}
+          </div>
+          <div className="col" style={{ gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
+              <span>{child.name} · {mins} min ho chuke</span><span className="muted">{goal} min ki class</span>
+            </div>
+            <span style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+              <span style={{ display: 'block', height: '100%', width: `${Math.min(100, (mins / goal) * 100)}%`, background: 'var(--orange)' }} />
+            </span>
+          </div>
+          <div className="resume-actions" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
+            <button className="btn primary" style={{ height: 58 }} onClick={() => setPlan({ label: saved.label, bookId: saved.bookId, chapterId: saved.chapterId })}>▶ Wahi class jaari rakho</button>
+            <button className="btn chalk" style={{ height: 50 }} onClick={() => go('home')}>Home</button>
+          </div>
+        </div>
       </div>
-      <button className="btn primary" onClick={() => setPlan({ label: saved.label, bookId: saved.bookId, chapterId: saved.chapterId })}>▶ Wahi class jaari rakho</button>
-      <button className="btn chalk" onClick={() => go('home')}>Home</button>
-    </div>
-  );
+    );
+  }
   if (plan) return <AiClassRun saved={saved} plan={plan} onUnavailable={onUnavailable} />;
-  if (first === null) return <div className="screen green" style={{ justifyContent: 'center', alignItems: 'center' }}><span className="muted">Loading…</span></div>;
+  if (first === null) return <LogoLoader text="Class taiyaar ho rahi hai…" />;
   return <LessonPicker childId={child.id} cls={child.cls} name={child.name} onPick={setPlan} />;
 }
 

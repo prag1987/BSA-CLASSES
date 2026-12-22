@@ -1,3 +1,4 @@
+import { LogoLoader } from './components';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRoute, go } from './router';
 import { useStore } from './store';
@@ -39,11 +40,7 @@ export default function App() {
     if (needsSetup) go(state.loggedIn ? 'parent-setup' : state.family ? 'login' : 'welcome');
   }, [needsSetup]);
   if (!state.ready) {
-    return (
-      <div className="screen orange" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <span style={{ fontWeight: 700 }}>Loading…</span>
-      </div>
-    );
+    return <LogoLoader tone="orange" />;
   }
   if (state.syncError) {
     const rules = state.syncError.includes('permission');

@@ -48,6 +48,16 @@ export function Logo({ size = 120, arrow = '#FFFFFF', label = 'BSA Home Tutor lo
 }
 
 /** Logo on an orange tile, for green (student zone) screens where blue on green looks weak. */
+/** Loading screen: the BSA logo drops in and bounces three times (same as the splash). */
+export function LogoLoader({ text = 'Loading…', tone = 'green' }: { text?: string; tone?: 'green' | 'orange' }) {
+  return (
+    <div className={`screen ${tone}`} style={{ justifyContent: 'center', alignItems: 'center', gap: 18, overflow: 'hidden' }} role="status" aria-live="polite">
+      <Logo size={140} animated />
+      <span style={{ fontWeight: 700, fontSize: 15, opacity: 0.85, animation: 'riseIn .5s ease-out 1.6s both' }}>{text}</span>
+    </div>
+  );
+}
+
 export function LogoTile({ size = 58 }: { size?: number }) {
   return (
     <span style={{ width: size, height: size, borderRadius: size * 0.3, background: 'var(--orange)', boxShadow: '0 4px 0 var(--orange-deep)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>

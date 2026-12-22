@@ -37,7 +37,9 @@ export async function checkpoint(family: DocumentReference, snapshot: Snapshot, 
         childId:snapshot.childId,sessionId:snapshot.sessionId,revision,...attempt,at:FieldValue.serverTimestamp()
       });
     }
-    tx.set(active, { ...snapshot, revision, updatedAt: FieldValue.serverTimestamp() });
+    // Firestore refuses undefined values (e.g. a turn without diary/dictation): drop them.
+    const clean = JSON.parse(JSON.stringify(snapshot)) as Snapshot;
+    tx.set(active, { ...clean, revision, updatedAt: FieldValue.serverTimestamp() });
     return revision;
   });
 }
