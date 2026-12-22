@@ -1,7 +1,7 @@
 #!/bin/bash
 # BSA Career: download free reference documents (not the NCERT class 1-8 textbooks) into Cloud Shell ~/sources.
 # Internal reading only. Never commit or host these PDFs.
-# Skip finished parts with: ONLY=up bash ...   (groups: policy, up)
+# Re-running is safe: finished PDFs are skipped.
 # Run in Cloud Shell:  nohup bash ~/BSA-CLASSES/scripts/sources-download.sh > ~/sources/run.log 2>&1 &
 set -u
 ROOT="$HOME/sources"; mkdir -p "$ROOT"; IDX="$ROOT/index.csv"
