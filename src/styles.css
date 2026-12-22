@@ -226,6 +226,7 @@ p { margin: 0; }
   .screen.ai-wide .class-bar { grid-column: 2; grid-row: 3; margin-top: 0 !important; }
   .screen.ai-wide .board-title { font-size: clamp(40px, 4vw, 64px) !important; }
   .screen.ai-wide .board-line { font-size: clamp(34px, 3.4vw, 56px) !important; }
+  .screen.ai-wide .board-line.long { font-size: clamp(26px, 2.5vw, 42px) !important; }
   .screen.ai-wide .board-ask { font-size: clamp(22px, 2vw, 32px) !important; }
   .screen.ai-wide .ai-left img { max-height: calc(100dvh - 280px) !important; }
 }
@@ -238,15 +239,17 @@ p { margin: 0; }
   .ai-left > :first-child { min-height: calc(100dvh - 140px); }
   .board-title { font-size: 30px !important; }
   .board-line { font-size: 28px !important; }
+  .board-line.long { font-size: 22px !important; }
   .class-bar { padding: 4px 14px !important; }
 }
 
 /* Board: chalk handwriting, duster wipe, chalk tip that moves along the line being written */
 .chalk-area { position: relative; overflow: hidden; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; }
 .chalk-wrap { position: relative; display: inline-block; max-width: 100%; }
+.chalk-hand, .chalk-area .board-title { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .chalk-hand { font-family: 'Kalam', 'Noto Sans Devanagari', var(--font) !important; font-weight: 700; letter-spacing: 0.01em; line-height: 1.25; text-shadow: 0 0 1px rgba(255,255,255,0.35); }
-.chalk-write { clip-path: inset(-10% 100% -10% 0); animation-name: chalkWrite; animation-timing-function: steps(18, end); animation-fill-mode: forwards; }
-@keyframes chalkWrite { to { clip-path: inset(-10% 0 -10% 0); } }
+.chalk-write { clip-path: inset(-20% 100% -20% 0); animation-name: chalkWrite; animation-timing-function: steps(18, end); animation-fill-mode: forwards; }
+@keyframes chalkWrite { to { clip-path: inset(-20% -2% -20% -2%); } }
 .chalk-tip { position: absolute; top: 55%; left: 0; width: 9px; height: 9px; border-radius: 3px; background: #f4f1e6; box-shadow: 0 0 6px rgba(255,255,255,0.7); opacity: 0; pointer-events: none;
   animation-name: chalkTip; animation-timing-function: steps(18, end); animation-fill-mode: forwards; }
 @keyframes chalkTip { 0% { left: 0; opacity: 1; } 98% { left: 100%; opacity: 1; } 100% { left: 100%; opacity: 0; } }

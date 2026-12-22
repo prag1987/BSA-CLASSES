@@ -730,7 +730,7 @@ function ChalkWriting({ title, lines }: { title: string; lines: string[] }) {
       )}
       {shown.lines.map((l, i) => (
         <span key={i} className="chalk-wrap">
-          <span className={`board-line chalk-hand ${writing ? 'chalk-write' : ''}`} style={{ fontSize: 22, fontWeight: 700, color: i === 0 && shown.lines.length > 1 ? 'var(--peach)' : 'var(--chalk)', ...lineStyle(i + 1) }}>{l}</span>
+          <span className={`board-line chalk-hand ${l.length > 26 ? 'long' : ''} ${writing ? 'chalk-write' : ''}`} style={{ fontSize: l.length > 26 ? 19 : 22, fontWeight: 700, color: i === 0 && shown.lines.length > 1 ? 'var(--peach)' : 'var(--chalk)', ...lineStyle(i + 1) }}>{l}</span>
           {writing && <span className="chalk-tip" style={lineStyle(i + 1)} />}
         </span>
       ))}
